@@ -1,0 +1,162 @@
+package dev.ylh.vscode.electron
+
+import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.File
+import java.io.InputStream
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.URI
+import java.net.URLDecoder
+import java.util.Locale
+
+class NativeHttpServer(private val root: File, private val fs: NativeFs) {
+
+    private var serverSocket: ServerSocket? = null
+
+    var port: Int = 0
+        private set
+
+    fun start() {
+        val server = ServerSocket(0)
+        serverSocket = server
+        port = server.localPort
+        Thread({
+            while (!server.isClosed) {
+                val client = runCatching { server.accept() }.getOrNull() ?: break
+                Thread { handle(client) }.start()
+            }
+        }, "native-http").start()
+    }
+
+    fun stop() {
+        runCatching { serverSocket?.close() }
+    }
+
+    private fun handle(client: Socket) {
+        runCatching {
+            client.use { connection ->
+                val input = BufferedInputStream(connection.getInputStream())
+                val requestLine = readLine(input) ?: return@use
+                val parts = requestLine.split(" ")
+                if (parts.size < 2) {
+                    return@use
+                }
+                val method = parts[0]
+                val target = parts[1]
+                var contentLength = 0
+                while (true) {
+                    val line = readLine(input) ?: break
+                    if (line.isEmpty()) {
+                        break
+                    }
+                    if (line.lowercase(Locale.US).startsWith("content-length:")) {
+                        contentLength = line.substringAfter(':').trim().toIntOrNull() ?: 0
+                    }
+                }
+                val body = readBody(input, contentLength)
+                val uri = runCatching { URI("http://127.0.0.1" + target) }.getOrNull()
+                val path = uri?.path ?: ""
+                val params = parseQuery(uri?.rawQuery)
+                val response = when {
+                    path == "/native/config" -> json(JSONObject().put("port", port).put("root", root.absolutePath))
+                    path == "/native/fs/write" -> writeFile(params, body)
+                    path == "/native/term/exec" -> exec(params)
+                    else -> Payload(404, "text/plain", "not found".toByteArray())
+                }
+                val header = "HTTP/1.1 " + response.status + " OK\r\n" +
+                    "Content-Type: " + response.mime + "\r\n" +
+                    "Content-Length: " + response.body.size + "\r\n" +
+                    "Access-Control-Allow-Origin: *\r\n" +
+                    "Access-Control-Allow-Headers: *\r\n" +
+                    "Cache-Control: no-store\r\n" +
+                    "Connection: close\r\n\r\n"
+                val output = connection.getOutputStream()
+                output.write(header.toByteArray())
+                output.write(response.body)
+                output.flush()
+            }
+        }.onFailure {
+            android.util.Log.w("NativeHttp", it.message ?: "request failed")
+        }
+    }
+
+    private fun writeFile(params: Map<String, String>, body: ByteArray): Payload {
+        val path = params["path"] ?: return Payload(400, "application/json", "{\"error\":\"missing path\"}".toByteArray())
+        val relative = path.trimStart('/')
+        val file = File(root, relative).canonicalFile
+        if (!file.absolutePath.startsWith(root.canonicalFile.absolutePath)) {
+            return Payload(403, "application/json", "{\"error\":\"outside workspace\"}".toByteArray())
+        }
+        file.parentFile?.mkdirs()
+        file.writeBytes(body)
+        return json(JSONObject().put("ok", true).put("size", body.size))
+    }
+
+    private fun exec(params: Map<String, String>): Payload {
+        val command = params["cmd"] ?: return Payload(400, "text/plain", "missing cmd".toByteArray())
+        val result = runCatching {
+            val process = ProcessBuilder("/system/bin/sh", "-c", command)
+                .directory(root)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            val finished = process.waitFor(20, java.util.concurrent.TimeUnit.SECONDS)
+            if (!finished) {
+                process.destroyForcibly()
+            }
+            output
+        }.getOrElse { "sh: " + (it.message ?: "failed") + "\n" }
+        return Payload(200, "text/plain; charset=utf-8", result.toByteArray())
+    }
+
+    private fun readBody(input: InputStream, length: Int): ByteArray {
+        val buffer = ByteArray(length)
+        var offset = 0
+        while (offset < length) {
+            val count = input.read(buffer, offset, length - offset)
+            if (count <= 0) {
+                break
+            }
+            offset += count
+        }
+        return if (offset == length) buffer else buffer.copyOf(offset)
+    }
+
+    private fun readLine(input: InputStream): String? {
+        val builder = StringBuilder()
+        while (true) {
+            val value = input.read()
+            if (value < 0) {
+                return if (builder.isEmpty()) null else builder.toString()
+            }
+            if (value == '\n'.code) {
+                return builder.toString().trimEnd('\r')
+            }
+            builder.append(value.toChar())
+        }
+    }
+
+    private fun parseQuery(query: String?): Map<String, String> {
+        if (query.isNullOrEmpty()) {
+            return emptyMap()
+        }
+        val result = LinkedHashMap<String, String>()
+        for (pair in query.split("&")) {
+            if (pair.isEmpty()) {
+                continue
+            }
+            val index = pair.indexOf('=')
+            val key = if (index < 0) pair else pair.substring(0, index)
+            val value = if (index < 0) "" else pair.substring(index + 1)
+            result[URLDecoder.decode(key, "UTF-8")] = URLDecoder.decode(value, "UTF-8")
+        }
+        return result
+    }
+
+    private fun json(body: JSONObject): Payload {
+        return Payload(200, "application/json", body.toString().toByteArray())
+    }
+
+    private class Payload(val status: Int, val mime: String, val body: ByteArray)
+}

@@ -1,0 +1,23 @@
+{
+  "name": "android-term",
+  "displayName": "Android Terminal",
+  "description": "Native shell terminal for the android runtime",
+  "publisher": "local",
+  "version": "1.0.0",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "activationEvents": [
+    "onCommand:androidTerm.create"
+  ],
+  "main": "./extension.js",
+  "browser": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "androidTerm.create",
+        "title": "Terminal: Create Android Terminal"
+      }
+    ]
+  }
+}

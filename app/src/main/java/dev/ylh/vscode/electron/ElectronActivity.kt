@@ -25,7 +25,11 @@ class ElectronActivity : ComponentActivity() {
         WebView.setWebContentsDebuggingEnabled(true)
         val workspaceRoot = File(filesDir, "workspace")
         dev.ylh.vscode.model.Workspace(workspaceRoot).ensureSeed()
-        nativeFs = NativeFs(workspaceRoot)
+        var nativePort = 0
+        nativeFs = NativeFs(workspaceRoot) { nativePort }
+        val httpServer = NativeHttpServer(workspaceRoot, nativeFs)
+        httpServer.start()
+        nativePort = httpServer.port
         webView = WebView(this)
         webView.setBackgroundColor(0xFF1E1E1E.toInt())
         webView.settings.apply {
@@ -37,6 +41,7 @@ class ElectronActivity : ComponentActivity() {
             mediaPlaybackRequiresUserGesture = false
             useWideViewPort = true
             loadWithOverviewMode = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         }
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))

@@ -9,7 +9,7 @@ import java.io.File
 import java.net.URLDecoder
 import java.util.Base64
 
-class NativeFs(private val root: File) {
+class NativeFs(private val root: File, private val portProvider: () -> Int = { 0 }) {
 
     init {
         if (!root.exists()) {
@@ -30,6 +30,7 @@ class NativeFs(private val root: File) {
                 "/native/fs/delete" -> delete(params)
                 "/native/fs/rename" -> rename(params)
                 "/native/fs/roots" -> roots()
+                "/native/config" -> json(JSONObject().put("port", portProvider()).put("root", root.absolutePath))
                 else -> json(JSONObject().put("error", "unknown endpoint"))
             }
         }

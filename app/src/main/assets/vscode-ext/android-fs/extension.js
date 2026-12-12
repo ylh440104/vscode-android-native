@@ -1,14 +1,16 @@
 const vscode = require('vscode');
 
 const API = self.location.origin + '/native/fs/';
+let nativePort = 0;
 
-function toBase64(bytes) {
-  let binary = '';
-  const chunk = 0x8000;
-  for (let index = 0; index < bytes.length; index += chunk) {
-    binary += String.fromCharCode.apply(null, bytes.subarray(index, index + chunk));
+async function nativeBase() {
+  if (nativePort) {
+    return 'http://127.0.0.1:' + nativePort;
   }
-  return btoa(binary);
+  const response = await fetch(self.location.origin + '/native/config', { cache: 'no-store' });
+  const config = await response.json();
+  nativePort = config.port;
+  return 'http://127.0.0.1:' + nativePort;
 }
 
 async function request(action, params) {
@@ -47,7 +49,6 @@ class AndroidFileSystemProvider {
   async readDirectory(uri) {
     const result = await request('list', { path: uri.path });
     const entries = result.entries || [];
-    console.log('[android-fs] readDirectory ' + uri.path + ' -> ' + entries.length + ' entries');
     return entries.map(function (entry) {
       return [entry.name, entry.isDirectory ? vscode.FileType.Directory : vscode.FileType.File];
     });
@@ -63,7 +64,15 @@ class AndroidFileSystemProvider {
   }
 
   async writeFile(uri, content) {
-    await request('write', { path: uri.path, data: toBase64(content) });
+    const base = await nativeBase();
+    const response = await fetch(base + '/native/fs/write?path=' + encodeURIComponent(uri.path), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: content
+    });
+    if (!response.ok) {
+      throw vscode.FileSystemError.Unavailable(uri);
+    }
     this.emitter.fire([{ type: vscode.FileChangeType.Changed, uri: uri }]);
   }
 
@@ -87,13 +96,12 @@ class AndroidFileSystemProvider {
 function activate(context) {
   const provider = new AndroidFileSystemProvider();
   context.subscriptions.push(vscode.workspace.registerFileSystemProvider('android', provider, { isCaseSensitive: true }));
-  console.log('[android-fs] provider registered at ' + API);
+  console.log('[android-fs] provider registered');
   context.subscriptions.push(vscode.commands.registerCommand('androidFs.openWorkspace', async function () {
     await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.parse('android:/'), { forceNewWindow: false });
   }));
   setTimeout(function () {
     const folders = vscode.workspace.workspaceFolders;
-    console.log('[android-fs] workspace folders: ' + (folders ? folders.length : 0));
     if (!folders || folders.length === 0) {
       vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.parse('android:/'), { forceNewWindow: false });
       return;
