@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.VsCode" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#1E1E1E</item>
+        <item name="android:statusBarColor">#3C3C3C</item>
+        <item name="android:navigationBarColor">#1E1E1E</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">#007ACC</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>
