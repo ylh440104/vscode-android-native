@@ -53,6 +53,9 @@ class ElectronActivity : ComponentActivity() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val url = request.url
                 val path = url.path ?: return null
+                if (url.host != "appassets.androidplatform.net") {
+                    return null
+                }
                 if (path.startsWith("/native/")) {
                     return nativeFs.handle(path, url.query)
                 }
