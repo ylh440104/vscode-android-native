@@ -5,17 +5,19 @@
   "version": "1.0.0",
   "publisher": "android",
   "engines": {
-    "vscode": "^1.84.0"
+    "vscode": "^1.80.0"
   },
   "categories": [
     "Other"
   ],
   "activationEvents": [
+    "*",
     "onStartupFinished",
     "onCommand:androidExt.import",
     "onCommand:androidExt.manage"
   ],
   "main": "./extension.js",
+  "browser": "./extension.js",
   "contributes": {
     "commands": [
       {
