@@ -10,7 +10,9 @@ import java.util.concurrent.ConcurrentLinkedQueue
 
 class LspBridge(private val root: File, private val libraryDir: String = "") {
 
-    private val queue = ConcurrentLinkedQueue<String>()
+    class QueuedMessage(val language: String, val payload: String)
+
+    private val queue = ConcurrentLinkedQueue<QueuedMessage>()
 
     private val sessions = HashMap<String, Session>()
 
@@ -21,18 +23,18 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
         fun alive(): Boolean
     }
 
-    private inner class InProcessSession : Session {
+    private inner class InProcessSession(private val language: String) : Session {
         override fun send(message: String) {
             val reply = inProcess.handle(message)
             if (reply != null) {
-                queue.add(reply)
+                queue.add(QueuedMessage(language, reply))
             }
         }
 
         override fun alive(): Boolean = true
     }
 
-    private inner class ProcessSession(private val process: Process) : Session {
+    private inner class ProcessSession(private val process: Process, private val language: String) : Session {
         private val input: OutputStream = process.outputStream
         private val lock = Any()
         private val workspacePrefix = "file://" + root.canonicalPath + "/"
@@ -41,7 +43,7 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
             Thread({
                 readFrames(BufferedInputStream(process.inputStream)) { message ->
                     android.util.Log.i("LspBridge", "stdio recv " + message.length)
-                    queue.add(message.replace(workspacePrefix, "android:/"))
+                    queue.add(QueuedMessage(language, message.replace(workspacePrefix, "android:/")))
                 }
             }, "lsp-stdout").start()
             Thread({
@@ -67,7 +69,7 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
         override fun alive(): Boolean = process.isAlive
     }
 
-    private inner class TcpSession(private val process: Process, private val socket: Socket) : Session {
+    private inner class TcpSession(private val process: Process, private val socket: Socket, private val language: String) : Session {
         private val input: OutputStream = socket.getOutputStream()
         private val lock = Any()
         private val workspacePrefix = "file://" + root.canonicalPath + "/"
@@ -77,7 +79,7 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
                 try {
                     readFrames(BufferedInputStream(socket.getInputStream())) { message ->
                         android.util.Log.i("LspBridge", "tcp recv " + message.length)
-                        queue.add(message.replace(workspacePrefix, "android:/"))
+                        queue.add(QueuedMessage(language, message.replace(workspacePrefix, "android:/")))
                     }
                 } catch (error: Exception) {
                     android.util.Log.i("LspBridge", "tcp reader stopped: " + error.message)
@@ -110,8 +112,8 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
         session.send(message)
     }
 
-    fun poll(): List<String> {
-        val result = ArrayList<String>()
+    fun poll(): List<QueuedMessage> {
+        val result = ArrayList<QueuedMessage>()
         while (true) {
             val item = queue.poll() ?: break
             result.add(item)
@@ -139,13 +141,13 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
             return existing
         }
         if (executable != null) {
-            val started = startProcess(executable)
+            val started = startProcess(executable, language)
             if (started != null) {
                 sessions[key] = started
                 return started
             }
         }
-        val fallback = sessions.getOrPut("in-process") { InProcessSession() }
+        val fallback = sessions.getOrPut("in-process") { InProcessSession("") }
         return fallback
     }
 
@@ -167,7 +169,7 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
         return file
     }
 
-    private fun startTcpProcess(executable: File, arguments: List<String>): Session? {
+    private fun startTcpProcess(executable: File, arguments: List<String>, language: String): Session? {
         return runCatching {
             val port = ServerSocket(0).use { it.localPort }
             val command = ArrayList<String>()
@@ -195,14 +197,14 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
                 return null
             }
             android.util.Log.i("LspBridge", "tcp connected in " + (System.currentTimeMillis() - started) + "ms")
-            TcpSession(process, connected)
+            TcpSession(process, connected, language)
         }.getOrNull()
     }
 
-    private fun startProcess(executable: File): Session? {
+    private fun startProcess(executable: File, language: String): Session? {
         android.util.Log.i("LspBridge", "starting " + executable.absolutePath)
         if (executable.name == "libgopls.so") {
-            return startTcpProcess(executable, listOf("serve"))
+            return startTcpProcess(executable, listOf("serve"), language)
         }
         return runCatching {
             val arguments = if (executable.name == "libclangd.so") listOf("--stdio") else emptyList()
@@ -213,7 +215,7 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
                 .directory(root)
                 .redirectErrorStream(false)
                 .start()
-            ProcessSession(process)
+            ProcessSession(process, language)
         }.getOrNull()
     }
 

@@ -98,8 +98,12 @@ class NativeHttpServer(private val root: File, private val fs: NativeFs, library
 
     private fun bridgePoll(): Payload {
         val messages = JSONArray()
-        for (message in bridge.poll()) {
-            messages.put(JSONObject(message))
+        for (item in bridge.poll()) {
+            messages.put(
+                JSONObject()
+                    .put("language", item.language)
+                    .put("message", JSONObject(item.payload))
+            )
         }
         return Payload(200, "application/json", JSONObject().put("messages", messages).toString().toByteArray())
     }

@@ -51,6 +51,16 @@ function applyPublishedDiagnostics(collection, params) {
   collection.set(uri, items);
 }
 
+async function answerServerRequest(message, language) {
+  let result = null;
+  if (message.method === 'workspace/configuration') {
+    result = [{}];
+  } else if (message.method === 'workspace/workspaceFolders') {
+    result = [{ uri: 'android:/', name: 'workspace' }];
+  }
+  await sendRaw({ jsonrpc: '2.0', id: message.id, result: result }, language);
+}
+
 function startPolling(collection) {
   if (pollStarted) {
     return;
@@ -61,17 +71,25 @@ function startPolling(collection) {
       const base = await nativeBase();
       const response = await fetch(base + '/native/lsp/poll', { cache: 'no-store' });
       const data = await response.json();
-      for (const message of (data.messages || [])) {
+      for (const entry of (data.messages || [])) {
+        const message = entry.message || entry;
+        const language = entry.language || '';
+        if (!message) {
+          continue;
+        }
+        if (message.id !== undefined && message.method) {
+          await answerServerRequest(message, language);
+          continue;
+        }
         if (message.id !== undefined && pending.has(message.id)) {
-          const entry = pending.get(message.id);
+          const pendingEntry = pending.get(message.id);
           pending.delete(message.id);
           if (message.error) {
-            entry.reject(new Error(message.error.message || 'lsp error'));
+            pendingEntry.reject(new Error(message.error.message || 'lsp error'));
           } else {
-            entry.resolve(message.result);
+            pendingEntry.resolve(message.result);
           }
         } else if (message.method === 'textDocument/publishDiagnostics') {
-          console.log('[android-lsp] diagnostics pushed for ' + (message.params ? message.params.uri : ''));
           applyPublishedDiagnostics(collection, message.params || {});
         } else if (message.method) {
           console.log('[android-lsp] notification ' + message.method);
