@@ -33,9 +33,14 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
     private inner class ProcessSession(private val process: Process) : Session {
         private val input: OutputStream = process.outputStream
         private val lock = Any()
+        private val workspacePrefix = "file://" + root.canonicalPath + "/"
 
         init {
-            Thread({ readFrames(BufferedInputStream(process.inputStream)) { queue.add(it) } }, "lsp-stdout").start()
+            Thread({
+                readFrames(BufferedInputStream(process.inputStream)) { message ->
+                    queue.add(message.replace(workspacePrefix, "android:/"))
+                }
+            }, "lsp-stdout").start()
             Thread({
                 val text = runCatching { process.errorStream.bufferedReader().use { it.readText() } }.getOrDefault("")
                 android.util.Log.i("LspBridge", "stderr: " + text.take(800))
@@ -45,9 +50,10 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
         }
 
         override fun send(message: String) {
+            val translated = message.replace("android:/", workspacePrefix)
             synchronized(lock) {
                 runCatching {
-                    val bytes = message.toByteArray(Charsets.UTF_8)
+                    val bytes = translated.toByteArray(Charsets.UTF_8)
                     input.write(("Content-Length: " + bytes.size + "\r\n\r\n").toByteArray())
                     input.write(bytes)
                     input.flush()

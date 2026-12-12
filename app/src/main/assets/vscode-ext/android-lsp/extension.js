@@ -80,7 +80,31 @@ function startPolling(collection) {
   }, 300);
 }
 
+const initializedLanguages = new Set();
+
+async function ensureInitialized(languageId) {
+  const key = languageId || '';
+  if (initializedLanguages.has(key) || key === '') {
+    return;
+  }
+  initializedLanguages.add(key);
+  try {
+    await sendRaw({
+      jsonrpc: '2.0',
+      id: nextId++,
+      method: 'initialize',
+      params: { processId: null, rootUri: 'android:/', capabilities: {} }
+    }, key);
+    await sendRaw({ jsonrpc: '2.0', method: 'initialized', params: {} }, key);
+    console.log('[android-lsp] initialized server for ' + key);
+  } catch (error) {
+    initializedLanguages.delete(key);
+    console.log('[android-lsp] init failed for ' + key + ': ' + error);
+  }
+}
+
 async function request(method, params, languageId) {
+  await ensureInitialized(languageId);
   const id = nextId++;
   const promise = new Promise(function (resolve, reject) {
     pending.set(id, { resolve: resolve, reject: reject });
@@ -96,6 +120,10 @@ async function request(method, params, languageId) {
 
 function notify(method, params, languageId) {
   sendRaw({ jsonrpc: '2.0', method: method, params: params || {} }, languageId).catch(function () {});
+}
+
+async function ensureServer(languageId) {
+  await ensureInitialized(languageId);
 }
 
 function activate(context) {
