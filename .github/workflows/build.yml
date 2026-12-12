@@ -52,7 +52,9 @@ jobs:
 
       - name: Build gopls for android arm64
         continue-on-error: true
+        timeout-minutes: 25
         run: |
+          set -x
           sudo apt-get update -qq > /dev/null 2>&1 || true
           sudo apt-get install -y -qq golang-go > /dev/null 2>&1 || true
           go version || exit 0
@@ -63,13 +65,15 @@ jobs:
           export GOOS=android GOARCH=arm64 CGO_ENABLED=1
           export CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang"
           export CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang++"
-          ls -l "$CC" || true
-          go install golang.org/x/tools/gopls@v0.19.0 2>&1 | tail -30 || true
+          go install golang.org/x/tools/gopls@v0.19.0
+          echo "exit=$?"
+          ls -l "$HOME/go/bin" || true
           mkdir -p app/src/main/assets/toolchains
           if [ -f "$HOME/go/bin/gopls" ]; then
             cp "$HOME/go/bin/gopls" app/src/main/assets/toolchains/gopls
             chmod 644 app/src/main/assets/toolchains/gopls
             ls -l app/src/main/assets/toolchains/gopls
+            file app/src/main/assets/toolchains/gopls || true
           fi
 
       - name: Build debug apk
