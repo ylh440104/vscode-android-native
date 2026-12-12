@@ -91,6 +91,7 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
                     input.write(("Content-Length: " + bytes.size + "\r\n\r\n").toByteArray())
                     input.write(bytes)
                     input.flush()
+                    android.util.Log.i("LspBridge", "tcp sent " + bytes.size)
                 }
             }
         }
@@ -167,19 +168,27 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
             command.add(executable.absolutePath)
             command.addAll(arguments)
             command.add("-listen=127.0.0.1:" + port)
+            android.util.Log.i("LspBridge", "tcp listening on " + port)
             val process = ProcessBuilder(command)
                 .directory(root)
                 .redirectErrorStream(false)
                 .start()
+            val started = System.currentTimeMillis()
             var socket: Socket? = null
-            for (attempt in 0 until 40) {
+            for (attempt in 0 until 300) {
                 socket = runCatching { Socket("127.0.0.1", port) }.getOrNull()
                 if (socket != null) {
                     break
                 }
                 Thread.sleep(100)
             }
-            val connected = socket ?: return null
+            val connected = socket
+            if (connected == null) {
+                android.util.Log.i("LspBridge", "tcp connect timed out on " + port)
+                runCatching { process.destroy() }
+                return null
+            }
+            android.util.Log.i("LspBridge", "tcp connected in " + (System.currentTimeMillis() - started) + "ms")
             TcpSession(process, connected)
         }.getOrNull()
     }

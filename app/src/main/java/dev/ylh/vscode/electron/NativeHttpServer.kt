@@ -90,6 +90,7 @@ class NativeHttpServer(private val root: File, private val fs: NativeFs, library
     }
 
     private fun bridgeSend(params: Map<String, String>, body: ByteArray): Payload {
+        android.util.Log.i("LspBridge", "send " + body.size + " bytes for " + (params["language"] ?: ""))
         bridge.send(params["language"] ?: "", String(body, Charsets.UTF_8))
         return Payload(200, "application/json", "{}".toByteArray())
     }
