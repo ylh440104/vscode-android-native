@@ -106,46 +106,51 @@ function startPolling(collection) {
   }, 300);
 }
 
-const initializedLanguages = new Set();
+const handshakes = new Map();
 
-async function ensureInitialized(languageId) {
+async function initializeServer(key) {
+  await nativeBase();
+  const id = nextId++;
+  const promise = new Promise(function (resolve, reject) {
+    pending.set(id, { resolve: resolve, reject: reject });
+  });
+  const params = {
+    processId: null,
+    rootUri: 'android:/',
+    rootPath: null,
+    workspaceFolders: [{ uri: 'android:/', name: 'workspace' }],
+    capabilities: {}
+  };
+  await sendRaw({
+    jsonrpc: '2.0',
+    id: id,
+    method: 'initialize',
+    params: params
+  }, key);
+  const timeout = new Promise(function (resolve, reject) {
+    setTimeout(function () {
+      reject(new Error('init timeout'));
+    }, 30000);
+  });
+  const result = await Promise.race([promise, timeout]);
+  await sendRaw({ jsonrpc: '2.0', method: 'initialized', params: {} }, key);
+  const name = result && result.serverInfo ? result.serverInfo.name : 'unknown';
+  console.log('[android-lsp] server for ' + key + ': ' + name);
+}
+
+function ensureInitialized(languageId) {
   const key = languageId || '';
-  if (initializedLanguages.has(key) || key === '') {
-    return;
+  if (key === '') {
+    return Promise.resolve();
   }
-  initializedLanguages.add(key);
-  try {
-    await nativeBase();
-    const id = nextId++;
-    const promise = new Promise(function (resolve, reject) {
-      pending.set(id, { resolve: resolve, reject: reject });
+  if (!handshakes.has(key)) {
+    const handshake = initializeServer(key).catch(function (error) {
+      handshakes.delete(key);
+      console.log('[android-lsp] init failed for ' + key + ': ' + error);
     });
-    const params = {
-      processId: null,
-      rootUri: 'android:/',
-      rootPath: null,
-      workspaceFolders: [{ uri: 'android:/', name: 'workspace' }],
-      capabilities: {}
-    };
-    await sendRaw({
-      jsonrpc: '2.0',
-      id: id,
-      method: 'initialize',
-      params: params
-    }, key);
-    const timeout = new Promise(function (resolve, reject) {
-      setTimeout(function () {
-        reject(new Error('init timeout'));
-      }, 30000);
-    });
-    const result = await Promise.race([promise, timeout]);
-    await sendRaw({ jsonrpc: '2.0', method: 'initialized', params: {} }, key);
-    const name = result && result.serverInfo ? result.serverInfo.name : 'unknown';
-    console.log('[android-lsp] server for ' + key + ': ' + name);
-  } catch (error) {
-    initializedLanguages.delete(key);
-    console.log('[android-lsp] init failed for ' + key + ': ' + error);
+    handshakes.set(key, handshake);
   }
+  return handshakes.get(key);
 }
 
 async function request(method, params, languageId) {
