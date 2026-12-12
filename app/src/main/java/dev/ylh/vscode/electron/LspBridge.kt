@@ -40,6 +40,7 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
         init {
             Thread({
                 readFrames(BufferedInputStream(process.inputStream)) { message ->
+                    android.util.Log.i("LspBridge", "stdio recv " + message.length)
                     queue.add(message.replace(workspacePrefix, "android:/"))
                 }
             }, "lsp-stdout").start()
@@ -73,8 +74,13 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
 
         init {
             Thread({
-                readFrames(BufferedInputStream(socket.getInputStream())) { message ->
-                    queue.add(message.replace(workspacePrefix, "android:/"))
+                try {
+                    readFrames(BufferedInputStream(socket.getInputStream())) { message ->
+                        android.util.Log.i("LspBridge", "tcp recv " + message.length)
+                        queue.add(message.replace(workspacePrefix, "android:/"))
+                    }
+                } catch (error: Exception) {
+                    android.util.Log.i("LspBridge", "tcp reader stopped: " + error.message)
                 }
             }, "lsp-tcp").start()
             Thread({
