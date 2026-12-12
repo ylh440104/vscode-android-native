@@ -17,7 +17,12 @@ class HighlightTransformation(
 ) : VisualTransformation {
 
     override fun filter(text: AnnotatedString): TransformedText {
+        val started = System.currentTimeMillis()
         val base = Highlighter.highlight(text.text, language, colorizeBrackets)
+        val elapsed = System.currentTimeMillis() - started
+        if (elapsed > 40) {
+            android.util.Log.w("VSCodePerf", "highlight " + text.text.length + " chars in " + elapsed + "ms")
+        }
         if (query.isEmpty()) {
             return TransformedText(base, OffsetMapping.Identity)
         }

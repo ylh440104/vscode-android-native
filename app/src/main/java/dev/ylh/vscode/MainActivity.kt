@@ -1,12 +1,14 @@
 package dev.ylh.vscode
 
 import android.os.Bundle
+import android.util.Log
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import dev.ylh.vscode.model.AppState
 import dev.ylh.vscode.ui.VsApp
+import java.io.File
 
 class MainActivity : ComponentActivity() {
 
@@ -14,9 +16,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installCrashHandler()
+        Log.i("VSCodeStartup", "onCreate begin")
+        val started = System.currentTimeMillis()
         state = AppState(this)
+        Log.i("VSCodeStartup", "state ready in " + (System.currentTimeMillis() - started) + "ms")
         setContent {
+            Log.i("VSCodeStartup", "first composition")
             VsApp(state)
+            Log.i("VSCodeStartup", "composition body done")
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -34,6 +42,20 @@ class MainActivity : ComponentActivity() {
                 }
             }
         })
+    }
+
+    private fun installCrashHandler() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching {
+                val file = File(filesDir, "crash.log")
+                file.writeText(
+                    "time=" + System.currentTimeMillis() + "\n" + Log.getStackTraceString(throwable)
+                )
+            }
+            Log.e("VSCodeCrash", "uncaught", throwable)
+            previous?.uncaughtException(thread, throwable)
+        }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
