@@ -62,7 +62,7 @@ class NativeHttpServer(private val root: File, private val fs: NativeFs) {
                     path == "/native/config" -> json(JSONObject().put("port", port).put("root", root.absolutePath))
                     path == "/native/fs/write" -> writeFile(params, body)
                     path == "/native/term/exec" -> exec(params)
-                    else -> Payload(404, "text/plain", "not found".toByteArray())
+                    else -> delegate(path, uri?.rawQuery)
                 }
                 val header = "HTTP/1.1 " + response.status + " OK\r\n" +
                     "Content-Type: " + response.mime + "\r\n" +
@@ -79,6 +79,12 @@ class NativeHttpServer(private val root: File, private val fs: NativeFs) {
         }.onFailure {
             android.util.Log.w("NativeHttp", it.message ?: "request failed")
         }
+    }
+
+    private fun delegate(path: String, query: String?): Payload {
+        val response = fs.handle(path, query)
+        val body = runCatching { response.data?.readBytes() ?: ByteArray(0) }.getOrDefault(ByteArray(0))
+        return Payload(response.statusCode, response.mimeType ?: "application/json", body)
     }
 
     private fun writeFile(params: Map<String, String>, body: ByteArray): Payload {
