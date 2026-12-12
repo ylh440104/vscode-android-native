@@ -36,18 +36,29 @@ to `/native/lsp/send?language=<id>`, server to client messages are collected fro
 | markdown, kotlin, java, typescript, python, json, css, html, xml, shell | LspServer | in process | kotlin |
 | rust, c, cpp | rust-analyzer, clangd | process | not bundled |
 
-### Bundled go toolchain
+### Language extension packs
 
-`gopls` shells out to the `go` command to load packages, so the go toolchain ships in the APK:
+Toolchains are optional extensions. The APK ships without any language server and falls back to the
+built in `LspServer`; installing a pack switches the language to the real server.
 
-* `lib/arm64-v8a/libgo.so` - the `go` command, exposed as `files/goroot/bin/go` through a symlink
-* `lib/arm64-v8a/libgo_tool_*.so` - `compile`, `asm`, `link`, `pack`, `cgo` and friends, linked into
-  `files/goroot/pkg/tool/android_arm64/`
-* `assets/goroot.zip` - the standard library sources, `VERSION` and `go.env`, extracted on first launch
+Packs are published on the [toolchains release](https://github.com/ylh440104/vscode-android-native/releases/tag/toolchains):
 
-Executables live in `nativeLibraryDir` because android only allows executing binaries from there;
-the symlinks keep the layout the go command expects. `GOROOT`, `GOCACHE`, `GOPATH`, `HOME` and `PATH`
-are injected into the language server process.
+| pack | languages | contents |
+|---|---|---|
+| `go-toolchain.zip` | go | `gopls`, the `go` command, the compiler tools and the go standard library |
+
+Import from the command palette with `Android: 导入语言扩展` (the file picker accepts a zip), list and
+remove with `Android: 管理语言扩展`. Packs are extracted to `files/extensions/<id>/` next to a
+`manifest.json`:
+
+```json
+{"id":"go","name":"Go 语言支持","version":"1.0.0","languages":["go"],
+ "binaries":{"gopls":"bin/gopls","go":"bin/go"},"goroot":"goroot"}
+```
+
+Executables run straight from the extension directory, so the app targets sdk 28 (android blocks
+exec from app data for target sdk 29 and newer). `GOROOT`, `GOCACHE`, `GOPATH`, `HOME` and `PATH` are
+derived from the manifest and injected into the language server process.
 
 ## Languages
 
