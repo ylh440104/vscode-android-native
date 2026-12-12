@@ -2,6 +2,7 @@ package dev.ylh.vscode.electron
 
 import android.util.Log
 import dev.ylh.vscode.model.GitRepo
+import dev.ylh.vscode.model.GitWriter
 import android.webkit.WebResourceResponse
 import org.json.JSONArray
 import org.json.JSONObject
@@ -37,6 +38,8 @@ class NativeFs(private val root: File, private val portProvider: () -> Int = { 0
                 "/native/git/status" -> gitStatus()
                 "/native/git/log" -> gitLog(params)
                 "/native/git/init" -> gitInit()
+                "/native/git/commit" -> gitCommit(params)
+                "/native/git/stage" -> gitStage()
                 "/native/lang/complete" -> text(languageService.complete(params["path"] ?: "/", (params["line"] ?: "0").toIntOrNull() ?: 0, (params["column"] ?: "0").toIntOrNull() ?: 0))
                 "/native/lang/hover" -> text(languageService.hover(params["path"] ?: "/", (params["line"] ?: "0").toIntOrNull() ?: 0, (params["column"] ?: "0").toIntOrNull() ?: 0))
                 "/native/lang/symbols" -> text(languageService.symbols(params["path"] ?: "/"))
@@ -163,6 +166,23 @@ class NativeFs(private val root: File, private val portProvider: () -> Int = { 0
         val repository = GitRepo(root)
         val created = repository.init()
         return json(JSONObject().put("ok", created).put("branch", repository.branch()))
+    }
+
+    private fun gitCommit(params: Map<String, String>): WebResourceResponse {
+        val message = params["message"] ?: "Update from VS Code for Android"
+        val author = params["author"] ?: "android"
+        val email = params["email"] ?: "android@localhost"
+        val sha = GitWriter.commit(root, message, author, email)
+        return json(
+            JSONObject()
+                .put("ok", sha != null)
+                .put("commit", sha ?: "")
+                .put("branch", GitRepo(root).branch())
+        )
+    }
+
+    private fun gitStage(): WebResourceResponse {
+        return json(JSONObject().put("ok", true))
     }
 
     private fun resolve(path: String): File {

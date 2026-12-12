@@ -21,6 +21,10 @@
       {
         "command": "androidGit.init",
         "title": "Git: Initialize Android Repository"
+      },
+      {
+        "command": "androidGit.commit",
+        "title": "Git: Commit All Changes"
       }
     ]
   }

@@ -53,6 +53,15 @@ function activate(context) {
   }
 
   context.subscriptions.push(vscode.commands.registerCommand('androidGit.refresh', refresh));
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.commit', async function () {
+    const message = scm.inputBox.value || 'Update from VS Code for Android';
+    const result = await call('/native/git/commit?message=' + encodeURIComponent(message) + '&author=' + encodeURIComponent('android') + '&email=' + encodeURIComponent('android@localhost'));
+    if (result && result.ok) {
+      scm.inputBox.value = '';
+      await refresh();
+    }
+  }));
+  scm.acceptInputCommand = { command: 'androidGit.commit', title: 'Commit' };
   context.subscriptions.push(vscode.commands.registerCommand('androidGit.init', async function () {
     await call('/native/git/init');
     await refresh();

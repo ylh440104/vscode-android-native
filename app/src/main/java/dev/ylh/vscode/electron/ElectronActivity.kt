@@ -25,6 +25,9 @@ class ElectronActivity : ComponentActivity() {
         WebView.setWebContentsDebuggingEnabled(true)
         val workspaceRoot = File(filesDir, "workspace")
         dev.ylh.vscode.model.Workspace(workspaceRoot).ensureSeed()
+        if (!dev.ylh.vscode.model.GitRepo(workspaceRoot).isRepository()) {
+            dev.ylh.vscode.model.GitRepo(workspaceRoot).init()
+        }
         var nativePort = 0
         nativeFs = NativeFs(workspaceRoot) { nativePort }
         val httpServer = NativeHttpServer(workspaceRoot, nativeFs)
