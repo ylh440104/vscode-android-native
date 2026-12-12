@@ -115,6 +115,7 @@ async function ensureInitialized(languageId) {
   }
   initializedLanguages.add(key);
   try {
+    await nativeBase();
     const id = nextId++;
     const promise = new Promise(function (resolve, reject) {
       pending.set(id, { resolve: resolve, reject: reject });
@@ -130,6 +131,7 @@ async function ensureInitialized(languageId) {
       params.initializationOptions = {
         alternateTools: { go: nativeConfig.libraryDir + '/libgo.so' }
       };
+      console.log('[android-lsp] go tool: ' + params.initializationOptions.alternateTools.go);
     }
     await sendRaw({
       jsonrpc: '2.0',
