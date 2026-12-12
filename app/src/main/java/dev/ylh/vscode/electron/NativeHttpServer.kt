@@ -23,9 +23,10 @@ class NativeHttpServer(private val root: File, private val fs: NativeFs, library
         private set
 
     fun start() {
-        val server = ServerSocket(0)
+        val server = runCatching { ServerSocket(8123) }.getOrElse { ServerSocket(0) }
         serverSocket = server
         port = server.localPort
+        android.util.Log.i("LspBridge", "native http on " + port)
         Thread({
             while (!server.isClosed) {
                 val client = runCatching { server.accept() }.getOrNull() ?: break
