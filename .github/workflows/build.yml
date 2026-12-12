@@ -107,8 +107,12 @@ jobs:
           mkdir -p /tmp/goroot/pkg/tool/android_arm64
           for tool in compile asm link pack cgo addr2line buildid nm objdump cover vet fix; do
             go build -o "/tmp/goroot/pkg/tool/android_arm64/$tool" "cmd/$tool" 2>/tmp/tool_err.txt || { echo "skip $tool"; tail -3 /tmp/tool_err.txt; }
+            if [ -f "/tmp/goroot/pkg/tool/android_arm64/$tool" ]; then
+              cp "/tmp/goroot/pkg/tool/android_arm64/$tool" "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libgo_tool_$tool.so"
+            fi
           done
-          ls -l /tmp/goroot/pkg/tool/android_arm64
+          rm -rf /tmp/goroot/pkg
+          ls -l "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a" || true
           cd /tmp/goroot
           zip -qr "$GITHUB_WORKSPACE/app/src/main/assets/goroot.zip" .
           ls -l "$GITHUB_WORKSPACE/app/src/main/assets/goroot.zip"

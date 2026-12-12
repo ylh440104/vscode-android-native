@@ -121,9 +121,28 @@ class ElectronActivity : ComponentActivity() {
         }
     }
 
+    private fun installGoTools() {
+        val target = File(filesDir, "goroot/pkg/tool/android_arm64")
+        target.mkdirs()
+        for (name in listOf("compile", "asm", "link", "pack", "cgo", "addr2line", "buildid", "nm", "objdump", "cover", "vet", "fix")) {
+            val source = File(applicationInfo.nativeLibraryDir, "libgo_tool_" + name + ".so")
+            if (!source.exists()) {
+                continue
+            }
+            val link = File(target, name)
+            if (link.exists()) {
+                link.delete()
+            }
+            runCatching {
+                java.nio.file.Files.createSymbolicLink(link.toPath(), source.toPath())
+            }
+        }
+    }
+
     private fun installToolchains() {
         installGoRoot()
         installGoBinary()
+        installGoTools()
         val target = File(filesDir, "toolchains")
         target.mkdirs()
         val names = assets.list("toolchains") ?: return
