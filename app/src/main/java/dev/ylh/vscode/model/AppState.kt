@@ -1,6 +1,8 @@
 package dev.ylh.vscode.model
 
 import android.content.Context
+import android.content.Intent
+import dev.ylh.vscode.electron.ElectronActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -476,6 +478,12 @@ class AppState(context: Context) {
     fun diagnostics(): List<Diagnostic> {
         val doc = activeDoc ?: return emptyList()
         return Diagnostics.analyze(doc.text)
+    }
+
+    fun openElectronShell(context: Context) {
+        val intent = Intent(context, ElectronActivity::class.java)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
     }
 
     fun persist() {

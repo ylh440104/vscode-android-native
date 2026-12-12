@@ -96,6 +96,7 @@ private fun MenuBar(state: AppState) {
 
 @Composable
 private fun MenuContent(state: AppState, index: Int, close: () -> Unit) {
+    val context = LocalContext.current
     when (index) {
         0 -> {
             MenuItem("New Text File", "Ctrl+N") {
@@ -293,6 +294,11 @@ private fun MenuContent(state: AppState, index: Int, close: () -> Unit) {
             }
             MenuItem("Keyboard Shortcuts", "Ctrl+K Ctrl+S") {
                 state.statusMessage = "Shortcut editor is not available yet"
+                close()
+            }
+            MenuDivider()
+            MenuItem("Open Electron Shell", "") {
+                state.openElectronShell(context)
                 close()
             }
             MenuDivider()

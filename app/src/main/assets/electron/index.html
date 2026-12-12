@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electron Runtime</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1e1e1e; color: #cccccc; font-family: "Segoe UI", sans-serif; }
+  .titlebar { height: 35px; background: #3c3c3c; display: flex; align-items: center; padding: 0 12px; font-size: 12px; }
+  .dot { width: 10px; height: 10px; border-radius: 5px; background: #007acc; margin-right: 8px; }
+  .content { padding: 24px; }
+  h1 { font-size: 26px; font-weight: 300; color: #eeeeee; margin: 0 0 6px 0; }
+  .sub { color: #9d9d9d; font-size: 13px; margin-bottom: 22px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+  button { background: #0e639c; color: #ffffff; border: 0; padding: 8px 14px; font-size: 12px; border-radius: 2px; }
+  button:hover { background: #1177bb; }
+  pre { background: #252526; border: 1px solid #3c3c3c; padding: 12px; min-height: 220px; font-family: monospace; font-size: 12px; white-space: pre-wrap; }
+  .badge { background: #007acc; color: #ffffff; font-size: 11px; padding: 2px 8px; border-radius: 2px; margin-left: 8px; }
+</style>
+</head>
+<body>
+<div class="titlebar"><div class="dot"></div>Electron Runtime - BrowserWindow</div>
+<div class="content">
+  <h1>Electron compatible runtime<span class="badge">PoC</span></h1>
+  <div class="sub">Chromium renderer via WebView, main process bridge via JNI, electron API shim in JavaScript.</div>
+  <div class="row">
+    <button onclick="version()">app.getVersion()</button>
+    <button onclick="readme()">fs.readFile README.md</button>
+    <button onclick="writeFile()">fs.writeFile hello.txt</button>
+    <button onclick="listFiles()">fs.readdir</button>
+    <button onclick="openExternal()">shell.openExternal</button>
+  </div>
+  <pre id="log"></pre>
+</div>
+<script src="shim.js"></script>
+<script>
+  var logElement = document.getElementById("log");
+  function log(line) {
+    logElement.textContent += line + "\n";
+  }
+  function version() {
+    log("app.getInfo() = " + JSON.stringify(electron.app.getInfo()));
+  }
+  function readme() {
+    var result = electron.fs.readFile("README.md");
+    log("fs.readFile -> " + result.path + " (" + (result.data || "").length + " chars)");
+  }
+  function writeFile() {
+    var result = electron.fs.writeFile("hello.txt", "written at " + Date.now());
+    log("fs.writeFile -> " + JSON.stringify(result));
+  }
+  function listFiles() {
+    var result = electron.fs.readdir("");
+    log("fs.readdir -> " + JSON.stringify(result.entries));
+  }
+  function openExternal() {
+    electron.shell.openExternal("https://code.visualstudio.com");
+    log("shell.openExternal -> code.visualstudio.com");
+  }
+  log("renderer ready: " + navigator.userAgent);
+  log("electron bridge: " + (window.electron && !window.electron.missing ? "connected" : "missing"));
+</script>
+</body>
+</html>
