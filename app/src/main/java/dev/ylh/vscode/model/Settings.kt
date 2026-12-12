@@ -35,6 +35,9 @@ class AppSettings(private val preferences: SharedPreferences) {
     var terminalFontSize by mutableStateOf(preferences.getInt("terminalFontSize", 12))
         private set
 
+    var themeKey by mutableStateOf(preferences.getString("theme", "dark-modern") ?: "dark-modern")
+        private set
+
     fun updateFontSize(value: Int) {
         fontSize = value.coerceIn(9, 24)
         persistence()
@@ -75,6 +78,11 @@ class AppSettings(private val preferences: SharedPreferences) {
         persistence()
     }
 
+    fun updateTheme(key: String) {
+        themeKey = key
+        persistence()
+    }
+
     fun updateTerminalFontSize(value: Int) {
         terminalFontSize = value.coerceIn(9, 22)
         persistence()
@@ -90,6 +98,7 @@ class AppSettings(private val preferences: SharedPreferences) {
         bracketPairColorization = true
         breadcrumbs = true
         terminalFontSize = 12
+        themeKey = "dark-modern"
         persistence()
     }
 
@@ -104,6 +113,7 @@ class AppSettings(private val preferences: SharedPreferences) {
             .put("files.autoSave", if (autoSave) "afterDelay" else "off")
             .put("breadcrumbs.enabled", breadcrumbs)
             .put("terminal.fontSize", terminalFontSize)
+            .put("workbench.colorTheme", themeKey)
             .toString(2)
     }
 
@@ -118,6 +128,7 @@ class AppSettings(private val preferences: SharedPreferences) {
             .putBoolean("bracketPairColorization", bracketPairColorization)
             .putBoolean("breadcrumbs", breadcrumbs)
             .putInt("terminalFontSize", terminalFontSize)
+            .putString("theme", themeKey)
             .apply()
     }
 }

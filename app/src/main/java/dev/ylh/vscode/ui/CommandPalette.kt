@@ -101,6 +101,14 @@ private fun paletteCommands(state: AppState): List<PaletteCommand> {
             state.settings.updateWordWrap(!state.settings.wordWrap)
         },
         PaletteCommand("Preferences: Open Settings", "Ctrl+,", Icons.Filled.Settings) { state.openSettings() },
+        PaletteCommand("Go to Line/Column...", "Ctrl+G", Icons.Filled.Description) { state.goToLine() },
+        PaletteCommand("Go to Symbol in Editor...", "Ctrl+Shift+O", Icons.Filled.Description) { state.goToSymbol() },
+        PaletteCommand("Preferences: Color Theme", "Ctrl+K Ctrl+T", Icons.Filled.Settings) { state.pickTheme() },
+        PaletteCommand("View: Toggle Zen Mode", "Ctrl+K Z", Icons.Filled.Description) { state.toggleZen() },
+        PaletteCommand("Change Indentation", "", Icons.Filled.Description) { state.pickIndentation() },
+        PaletteCommand("Change End of Line Sequence", "", Icons.Filled.Description) { state.pickEndOfLine() },
+        PaletteCommand("Change File Encoding", "", Icons.Filled.Description) { state.pickEncoding() },
+        PaletteCommand("Change Language Mode", "", Icons.Filled.Description) { state.pickLanguage() },
         PaletteCommand("Developer: Reload Window", "", Icons.Filled.Refresh) {
             state.statusMessage = "Window reloaded"
         },

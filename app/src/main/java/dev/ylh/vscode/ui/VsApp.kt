@@ -1,6 +1,7 @@
 package dev.ylh.vscode.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,14 +20,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ylh.vscode.model.AppState
-import dev.ylh.vscode.theme.VsColorScheme
 import dev.ylh.vscode.theme.VsColors
 import dev.ylh.vscode.theme.VsDimens
+import dev.ylh.vscode.theme.vsColorScheme
 import kotlinx.coroutines.delay
 
 @Composable
 fun VsApp(state: AppState) {
-    MaterialTheme(colorScheme = VsColorScheme) {
+    MaterialTheme(colorScheme = vsColorScheme()) {
         LaunchedEffect(state.statusMessage) {
             if (state.statusMessage.isNotEmpty()) {
                 delay(2600)
@@ -34,21 +35,37 @@ fun VsApp(state: AppState) {
             }
         }
         Box(modifier = Modifier.fillMaxSize().background(VsColors.editorBackground)) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                TitleBar(state)
-                Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    ActivityBar(state)
-                    if (state.sidebarVisible) {
-                        SideBar(state, Modifier.width(VsDimens.sideBarWidth).fillMaxHeight())
-                    }
-                    Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                        EditorArea(state, Modifier.weight(1f).fillMaxWidth())
-                        if (state.panelVisible) {
-                            Panel(state, Modifier.height(240.dp))
+            if (state.zenMode) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    EditorArea(state, Modifier.fillMaxSize())
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp)
+                        .background(VsColors.widgetBackground)
+                        .clickable { state.toggleZen() }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(text = "Exit Zen Mode", color = VsColors.foreground, fontSize = 11.sp)
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    TitleBar(state)
+                    Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        ActivityBar(state)
+                        if (state.sidebarVisible) {
+                            SideBar(state, Modifier.width(VsDimens.sideBarWidth).fillMaxHeight())
+                        }
+                        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            EditorArea(state, Modifier.weight(1f).fillMaxWidth())
+                            if (state.panelVisible) {
+                                Panel(state, Modifier.height(240.dp))
+                            }
                         }
                     }
+                    StatusBar(state)
                 }
-                StatusBar(state)
             }
             if (state.statusMessage.isNotEmpty()) {
                 Box(
@@ -63,6 +80,9 @@ fun VsApp(state: AppState) {
             }
             if (state.paletteVisible) {
                 CommandPalette(state)
+            }
+            if (state.quickPick != null) {
+                QuickPickOverlay(state)
             }
             AppDialogs(state)
         }

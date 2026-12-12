@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
                     state.aboutVisible -> state.aboutVisible = false
                     state.paletteVisible -> state.hidePalette()
                     state.settingsVisible -> state.settingsVisible = false
+                    state.zenMode -> state.toggleZen()
                     state.panelVisible -> state.togglePanel()
                     else -> {
                         isEnabled = false
@@ -59,6 +60,26 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
+            when {
+                state.paletteVisible -> {
+                    state.hidePalette()
+                    return true
+                }
+                state.quickPick != null -> {
+                    state.hideQuickPick()
+                    return true
+                }
+                state.findVisible -> {
+                    state.findVisible = false
+                    return true
+                }
+                state.zenMode -> {
+                    state.toggleZen()
+                    return true
+                }
+            }
+        }
         if (event.isCtrlPressed) {
             when (keyCode) {
                 KeyEvent.KEYCODE_S -> {
@@ -87,6 +108,10 @@ class MainActivity : ComponentActivity() {
                 }
                 KeyEvent.KEYCODE_N -> {
                     state.newFile(state.workspace.root)
+                    return true
+                }
+                KeyEvent.KEYCODE_G -> {
+                    state.goToLine()
                     return true
                 }
             }

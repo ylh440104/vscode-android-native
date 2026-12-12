@@ -221,6 +221,14 @@ private fun MenuContent(state: AppState, index: Int, close: () -> Unit) {
                 state.settings.updateMinimap(!state.settings.minimap)
                 close()
             }
+            MenuItem("Appearance: Color Theme", "Ctrl+K Ctrl+T") {
+                state.pickTheme()
+                close()
+            }
+            MenuItem("Zen Mode", "Ctrl+K Z") {
+                state.toggleZen()
+                close()
+            }
             MenuDivider()
             MenuItem("Settings", "Ctrl+,") {
                 state.openSettings()
@@ -233,11 +241,11 @@ private fun MenuContent(state: AppState, index: Int, close: () -> Unit) {
                 close()
             }
             MenuItem("Go to Symbol...", "Ctrl+Shift+O") {
-                state.statusMessage = "Symbol navigation is not available yet"
+                state.goToSymbol()
                 close()
             }
             MenuItem("Go to Line/Column...", "Ctrl+G") {
-                state.statusMessage = "Go to line is not available yet"
+                state.goToLine()
                 close()
             }
         }

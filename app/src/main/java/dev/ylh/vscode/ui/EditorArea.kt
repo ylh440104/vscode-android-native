@@ -227,7 +227,7 @@ private fun CodeEditor(state: AppState, doc: OpenDocument, modifier: Modifier) {
     val horizontal = rememberScrollState()
     val lines = doc.text.split('\n')
     val lineHeight = (settings.fontSize + 7).sp
-    val transformation = remember(doc.language, state.findQuery, settings.bracketPairColorization) {
+    val transformation = remember(doc.language, state.findQuery, settings.bracketPairColorization, state.theme) {
         HighlightTransformation(doc.language, state.findQuery, settings.bracketPairColorization)
     }
     Row(modifier = modifier) {

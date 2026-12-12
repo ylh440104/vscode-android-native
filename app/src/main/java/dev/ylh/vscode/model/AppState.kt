@@ -5,6 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.TextRange
+import dev.ylh.vscode.theme.VsTheme
+import dev.ylh.vscode.theme.applyTheme
 import java.io.File
 
 enum class ActivityView(val title: String) {
@@ -102,6 +105,15 @@ class AppState(context: Context) {
 
     var contextMenuFile by mutableStateOf<File?>(null)
 
+    var zenMode by mutableStateOf(false)
+        private set
+
+    var quickPick by mutableStateOf<QuickPickData?>(null)
+        private set
+
+    var theme by mutableStateOf(VsTheme.DARK_MODERN)
+        private set
+
     private var untitledCounter by mutableStateOf(1)
 
     val activeDoc: OpenDocument?
@@ -115,6 +127,9 @@ class AppState(context: Context) {
         }
 
     init {
+        val savedTheme = VsTheme.entries.firstOrNull { it.key == settings.themeKey } ?: VsTheme.DARK_MODERN
+        theme = savedTheme
+        applyTheme(savedTheme)
         workspace.ensureSeed()
         open(File(workspace.root, "README.md"))
     }
@@ -326,7 +341,150 @@ class AppState(context: Context) {
 
     fun searchHits(): List<SearchHit> = workspace.search(searchQuery)
 
+
+    fun toggleZen() {
+        zenMode = !zenMode
+    }
+
+    fun showQuickPick(data: QuickPickData) {
+        quickPick = data
+        paletteVisible = false
+    }
+
+    fun hideQuickPick() {
+        quickPick = null
+    }
+
+    fun pickTheme() {
+        showQuickPick(
+            QuickPickData(
+                "Select Color Theme",
+                VsTheme.entries.map { option ->
+                    QuickPickItem(option.label, if (option == theme) "current" else "") {
+                        theme = option
+                        settings.updateTheme(option.key)
+                        applyTheme(option)
+                        statusMessage = "Color theme: " + option.label
+                    }
+                }
+            )
+        )
+    }
+
+    fun pickIndentation() {
+        showQuickPick(
+            QuickPickData(
+                "Select Indentation",
+                listOf(2, 4, 8).map { size ->
+                    QuickPickItem(size.toString() + " spaces", if (settings.tabSize == size) "current" else "") {
+                        settings.updateTabSize(size)
+                        statusMessage = "Indentation: " + size + " spaces"
+                    }
+                }
+            )
+        )
+    }
+
+    fun pickEndOfLine() {
+        val doc = activeDoc ?: return
+        showQuickPick(
+            QuickPickData(
+                "Select End of Line Sequence",
+                listOf("LF" to "\n", "CRLF" to "\r\n").map { pair ->
+                    QuickPickItem(pair.first, if (doc.eol == pair.second) "current" else "") {
+                        doc.eol = pair.second
+                        statusMessage = "End of line sequence: " + pair.first
+                    }
+                }
+            )
+        )
+    }
+
+    fun pickEncoding() {
+        showQuickPick(
+            QuickPickData(
+                "Select File Encoding",
+                listOf(
+                    QuickPickItem("UTF-8", "current") { statusMessage = "Encoding: UTF-8" },
+                    QuickPickItem("UTF-16 LE", "") { statusMessage = "UTF-16 is not supported yet" },
+                    QuickPickItem("UTF-16 BE", "") { statusMessage = "UTF-16 is not supported yet" },
+                    QuickPickItem("GBK", "") { statusMessage = "GBK is not supported yet" }
+                )
+            )
+        )
+    }
+
+    fun pickLanguage() {
+        val doc = activeDoc ?: return
+        showQuickPick(
+            QuickPickData(
+                "Select Language Mode",
+                Language.entries.map { language ->
+                    QuickPickItem(language.displayName, if (doc.language == language) "current" else "") {
+                        doc.languageOverride = language
+                        statusMessage = "Language mode: " + language.displayName
+                    }
+                }
+            )
+        )
+    }
+
+    fun goToLine() {
+        val doc = activeDoc ?: return
+        inputDialog = InputRequest("Go to Line/Column", "Type a line number between 1 and " + doc.lineCount, "1") { value ->
+            val parts = value.split(":")
+            val line = parts.getOrNull(0)?.trim()?.toIntOrNull()
+            if (line != null) {
+                val column = parts.getOrNull(1)?.trim()?.toIntOrNull() ?: 1
+                val content = doc.value.text
+                var offset = 0
+                var current = 1
+                while (current < line && offset < content.length) {
+                    val next = content.indexOf('\n', offset)
+                    if (next < 0) {
+                        break
+                    }
+                    offset = next + 1
+                    current++
+                }
+                val lineEnd = content.indexOf('\n', offset).let { if (it < 0) content.length else it }
+                val target = (offset + column - 1).coerceIn(offset, lineEnd)
+                doc.update(doc.value.copy(selection = TextRange(target)))
+            }
+        }
+    }
+
+    fun goToSymbol() {
+        val doc = activeDoc ?: return
+        val symbols = Symbols.extract(doc.text, doc.language)
+        if (symbols.isEmpty()) {
+            statusMessage = "No symbols found in this file"
+            return
+        }
+        showQuickPick(
+            QuickPickData(
+                "Go to Symbol in Editor",
+                symbols.map { symbol ->
+                    QuickPickItem(symbol.name, symbol.kind + "  " + symbol.line) {
+                        doc.update(doc.value.copy(selection = TextRange(symbol.offset.coerceIn(0, doc.text.length))))
+                    }
+                }
+            )
+        )
+    }
+
     fun persist() {
         settings.persistence()
     }
 }
+
+data class QuickPickItem(
+    val label: String,
+    val detail: String,
+    val action: () -> Unit
+)
+
+data class QuickPickData(
+    val title: String,
+    val items: List<QuickPickItem>
+)

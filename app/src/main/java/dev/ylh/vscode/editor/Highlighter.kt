@@ -44,22 +44,38 @@ object Highlighter {
 
     private data class Mark(val start: Int, val end: Int, val style: SpanStyle)
 
-    private val keywordStyle = SpanStyle(color = VsSyntax.keyword)
-    private val controlStyle = SpanStyle(color = VsSyntax.control)
-    private val typeStyle = SpanStyle(color = VsSyntax.type)
-    private val stringStyle = SpanStyle(color = VsSyntax.string)
-    private val numberStyle = SpanStyle(color = VsSyntax.number)
-    private val commentStyle = SpanStyle(color = VsSyntax.comment)
-    private val functionStyle = SpanStyle(color = VsSyntax.function)
-    private val constantStyle = SpanStyle(color = VsSyntax.constant)
-    private val variableStyle = SpanStyle(color = VsSyntax.variable)
-    private val propertyStyle = SpanStyle(color = VsSyntax.variable)
-    private val tagStyle = SpanStyle(color = VsSyntax.tag)
-    private val attributeStyle = SpanStyle(color = VsSyntax.attribute)
-    private val boldStyle = SpanStyle(fontWeight = FontWeight.Bold)
-    private val headingStyle = SpanStyle(color = VsSyntax.heading, fontWeight = FontWeight.Bold)
-    private val linkStyle = SpanStyle(color = VsSyntax.link)
-    private val markerStyle = SpanStyle(color = VsSyntax.marker)
+    private val keywordStyle: SpanStyle
+        get() = SpanStyle(color = VsSyntax.keyword)
+    private val controlStyle: SpanStyle
+        get() = SpanStyle(color = VsSyntax.control)
+    private val typeStyle: SpanStyle
+        get() = SpanStyle(color = VsSyntax.type)
+    private val stringStyle: SpanStyle
+        get() = SpanStyle(color = VsSyntax.string)
+    private val numberStyle: SpanStyle
+        get() = SpanStyle(color = VsSyntax.number)
+    private val commentStyle: SpanStyle
+        get() = SpanStyle(color = VsSyntax.comment)
+    private val functionStyle: SpanStyle
+        get() = SpanStyle(color = VsSyntax.function)
+    private val constantStyle: SpanStyle
+        get() = SpanStyle(color = VsSyntax.constant)
+    private val variableStyle: SpanStyle
+        get() = SpanStyle(color = VsSyntax.variable)
+    private val propertyStyle: SpanStyle
+        get() = SpanStyle(color = VsSyntax.variable)
+    private val tagStyle: SpanStyle
+        get() = SpanStyle(color = VsSyntax.tag)
+    private val attributeStyle: SpanStyle
+        get() = SpanStyle(color = VsSyntax.attribute)
+    private val boldStyle: SpanStyle
+        get() = SpanStyle(fontWeight = FontWeight.Bold)
+    private val headingStyle: SpanStyle
+        get() = SpanStyle(color = VsSyntax.heading, fontWeight = FontWeight.Bold)
+    private val linkStyle: SpanStyle
+        get() = SpanStyle(color = VsSyntax.link)
+    private val markerStyle: SpanStyle
+        get() = SpanStyle(color = VsSyntax.marker)
 
     private val bracketColors = listOf(
         Color(0xFFFFD700),

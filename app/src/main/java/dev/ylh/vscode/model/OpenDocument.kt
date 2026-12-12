@@ -16,6 +16,8 @@ class OpenDocument(val file: File) {
     val language: Language
         get() = languageOverride ?: detectedLanguage
 
+    var eol by mutableStateOf(if (rawText().contains("\r\n")) "\r\n" else "\n")
+
     var value by mutableStateOf(TextFieldValue(readText()))
         private set
 
@@ -43,7 +45,8 @@ class OpenDocument(val file: File) {
     fun save(): Boolean {
         return runCatching {
             file.parentFile?.mkdirs()
-            file.writeText(value.text)
+            val content = if (eol == "\r\n") value.text.replace("\n", "\r\n") else value.text
+            file.writeText(content)
             savedText = value.text
             true
         }.getOrDefault(false)
@@ -118,5 +121,7 @@ class OpenDocument(val file: File) {
         return true
     }
 
-    private fun readText(): String = runCatching { file.readText() }.getOrDefault("")
+    private fun rawText(): String = runCatching { file.readText() }.getOrDefault("")
+
+    private fun readText(): String = rawText().replace("\r\n", "\n")
 }
