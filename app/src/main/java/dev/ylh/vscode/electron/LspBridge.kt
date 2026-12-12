@@ -169,6 +169,17 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
         return file
     }
 
+    private fun prepareEnvironment(builder: ProcessBuilder) {
+        val home = root.parentFile ?: root
+        val environment = builder.environment()
+        environment["HOME"] = home.absolutePath
+        environment["XDG_CONFIG_HOME"] = File(home, "config").absolutePath
+        environment["XDG_CACHE_HOME"] = File(home, "cache").absolutePath
+        environment["GOCACHE"] = File(home, "gocache").absolutePath
+        environment["GOPATH"] = File(home, "gopath").absolutePath
+        environment["PATH"] = "/system/bin:/system/xbin:" + home.absolutePath
+    }
+
     private fun startTcpProcess(executable: File, arguments: List<String>, language: String): Session? {
         return runCatching {
             val port = ServerSocket(0).use { it.localPort }
@@ -177,10 +188,11 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
             command.addAll(arguments)
             command.add("-listen=127.0.0.1:" + port)
             android.util.Log.i("LspBridge", "tcp listening on " + port)
-            val process = ProcessBuilder(command)
+            val builder = ProcessBuilder(command)
                 .directory(root)
                 .redirectErrorStream(false)
-                .start()
+            prepareEnvironment(builder)
+            val process = builder.start()
             val started = System.currentTimeMillis()
             var socket: Socket? = null
             for (attempt in 0 until 300) {
@@ -211,10 +223,11 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
             val command = ArrayList<String>()
             command.add(executable.absolutePath)
             command.addAll(arguments)
-            val process = ProcessBuilder(command)
+            val builder = ProcessBuilder(command)
                 .directory(root)
                 .redirectErrorStream(false)
-                .start()
+            prepareEnvironment(builder)
+            val process = builder.start()
             ProcessSession(process, language)
         }.getOrNull()
     }

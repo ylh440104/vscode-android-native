@@ -215,7 +215,8 @@ function activate(context) {
     }, 350));
   }
 
-  function syncDocument(document) {
+  async function syncDocument(document) {
+    await ensureInitialized(document.languageId);
     notify('textDocument/didOpen', {
       textDocument: {
         uri: document.uri.toString(),
