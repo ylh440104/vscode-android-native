@@ -1,0 +1,52 @@
+import json
+import os
+
+root = "app/src/main/assets/vscode"
+
+product = {
+    "nameShort": "Code",
+    "nameLong": "Code",
+    "applicationName": "code",
+    "dataFolderName": ".vscode",
+    "version": "1.91.1",
+    "commit": "f1e16e1e6214d7c44d078b1f0607b2388f29d729",
+    "quality": "stable",
+    "extensionsGallery": {
+        "serviceUrl": "https://open-vsx.org/vscode/gallery",
+        "itemUrl": "https://open-vsx.org/vscode/item",
+        "resourceUrlTemplate": "https://open-vsx.org/vscode/unpkg/{publisher}/{name}/{version}/{path}"
+    }
+}
+
+html = """<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no">
+<meta id="vscode-workbench-web-configuration" data-settings="{}">
+<link rel="icon" href="resources/server/favicon.ico" type="image/x-icon" />
+<link data-name="vs/workbench/workbench.web.main" rel="stylesheet" href="out/vs/workbench/workbench.web.main.css">
+</head>
+<body aria-label=""></body>
+<script src="out/vs/loader.js"></script>
+<script src="out/vs/webPackagePaths.js"></script>
+<script>
+window.product = __PRODUCT__;
+const baseUrl = new URL('.', window.location.href).toString();
+Object.keys(self.webPackagePaths).forEach(function (key) {
+  self.webPackagePaths[key] = baseUrl + "node_modules/" + key + "/" + self.webPackagePaths[key];
+});
+require.config({ baseUrl: new URL('out', baseUrl).toString(), recordStats: true, paths: self.webPackagePaths });
+</script>
+<script src="out/vs/workbench/workbench.web.main.nls.js"></script>
+<script src="out/vs/workbench/workbench.web.main.js"></script>
+<script src="out/vs/code/browser/workbench/workbench.js"></script>
+</html>
+"""
+
+html = html.replace("__PRODUCT__", json.dumps(product))
+if not os.path.isdir(root):
+    raise SystemExit("missing " + root)
+with open(os.path.join(root, "index.html"), "w", encoding="utf-8") as handle:
+    handle.write(html)
+print("index.html written", len(html))

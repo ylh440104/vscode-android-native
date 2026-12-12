@@ -41,7 +41,7 @@ class ElectronActivity : ComponentActivity() {
         webView.webChromeClient = WebChromeClient()
         webView.addJavascriptInterface(ElectronBridge(this, webView), "ElectronNative")
         setContentView(webView)
-        webView.loadUrl("https://appassets.androidplatform.net/assets/electron/index.html")
+        webView.loadUrl("https://appassets.androidplatform.net/assets/vscode/index.html")
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {

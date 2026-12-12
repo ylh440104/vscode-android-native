@@ -29,6 +29,16 @@ jobs:
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
           sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
 
+      - name: Fetch vscode web assets
+        run: |
+          curl -sL https://registry.npmjs.org/vscode-web/-/vscode-web-1.91.1.tgz -o /tmp/vscode-web.tgz
+          mkdir -p /tmp/vscode-web
+          tar -xzf /tmp/vscode-web.tgz -C /tmp/vscode-web
+          mkdir -p app/src/main/assets/vscode
+          cp -r /tmp/vscode-web/package/dist/. app/src/main/assets/vscode/
+          python3 tools/make_index.py
+          du -sh app/src/main/assets/vscode
+
       - name: Build debug apk
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
