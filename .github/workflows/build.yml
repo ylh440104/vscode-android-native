@@ -97,9 +97,11 @@ jobs:
           go build -o "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libgo.so" cmd/go
           echo "exit=$?"
           ls -l "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libgo.so" || true
+          rm -rf /tmp/goroot
           mkdir -p /tmp/goroot
-          cp -r "$GOROOT_DIR/src" /tmp/goroot/src
+          cp -rL "$GOROOT_DIR/src" /tmp/goroot/src
           rm -rf /tmp/goroot/src/cmd
+          du -sh /tmp/goroot/src
           cp "$GOROOT_DIR/VERSION" /tmp/goroot/VERSION 2>/dev/null || true
           cp "$GOROOT_DIR/go.env" /tmp/goroot/go.env 2>/dev/null || true
           cd /tmp/goroot
