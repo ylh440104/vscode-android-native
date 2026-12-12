@@ -109,6 +109,7 @@ function activate(context) {
     provider.emitter.fire([{ type: vscode.FileChangeType.Changed, uri: vscode.Uri.parse('android:/') }]);
     setTimeout(function () {
       provider.emitter.fire([{ type: vscode.FileChangeType.Changed, uri: vscode.Uri.parse('android:/') }]);
+      vscode.commands.executeCommand('vscode.open', vscode.Uri.parse('android:/README.md')).then(null, function () {});
       vscode.workspace.openTextDocument(vscode.Uri.parse('android:/README.md')).then(function (document) {
         vscode.window.showTextDocument(document, { preview: false, preserveFocus: false });
         console.log('[android-fs] opened README.md with ' + document.lineCount + ' lines');

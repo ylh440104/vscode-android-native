@@ -1,6 +1,7 @@
 package dev.ylh.vscode.electron
 
 import android.util.Log
+import dev.ylh.vscode.model.GitRepo
 import android.webkit.WebResourceResponse
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,6 +32,9 @@ class NativeFs(private val root: File, private val portProvider: () -> Int = { 0
                 "/native/fs/rename" -> rename(params)
                 "/native/fs/roots" -> roots()
                 "/native/config" -> json(JSONObject().put("port", portProvider()).put("root", root.absolutePath))
+                "/native/git/status" -> gitStatus()
+                "/native/git/log" -> gitLog(params)
+                "/native/git/init" -> gitInit()
                 else -> json(JSONObject().put("error", "unknown endpoint"))
             }
         }
@@ -110,6 +114,49 @@ class NativeFs(private val root: File, private val portProvider: () -> Int = { 0
         val to = resolve(params["to"] ?: "")
         to.parentFile?.mkdirs()
         return json(JSONObject().put("ok", from.renameTo(to)))
+    }
+
+
+    private fun gitStatus(): WebResourceResponse {
+        val repository = GitRepo(root)
+        val payload = JSONObject()
+            .put("isRepository", repository.isRepository())
+            .put("branch", repository.branch())
+        val changes = JSONArray()
+        if (repository.isRepository()) {
+            repository.status().forEach { change ->
+                changes.put(
+                    JSONObject()
+                        .put("path", change.path)
+                        .put("kind", change.kind.letter)
+                )
+            }
+        }
+        payload.put("changes", changes)
+        return json(payload)
+    }
+
+    private fun gitLog(params: Map<String, String>): WebResourceResponse {
+        val repository = GitRepo(root)
+        val limit = params["limit"]?.toIntOrNull() ?: 20
+        val commits = JSONArray()
+        if (repository.isRepository()) {
+            repository.log(limit).forEach { commit ->
+                commits.put(
+                    JSONObject()
+                        .put("hash", commit.shortHash)
+                        .put("message", commit.message)
+                        .put("author", commit.author)
+                )
+            }
+        }
+        return json(JSONObject().put("commits", commits))
+    }
+
+    private fun gitInit(): WebResourceResponse {
+        val repository = GitRepo(root)
+        val created = repository.init()
+        return json(JSONObject().put("ok", created).put("branch", repository.branch()))
     }
 
     private fun resolve(path: String): File {

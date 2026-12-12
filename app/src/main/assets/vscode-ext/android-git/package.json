@@ -1,0 +1,27 @@
+{
+  "name": "android-git",
+  "displayName": "Android Git",
+  "description": "Native git integration for the android runtime",
+  "publisher": "local",
+  "version": "1.0.0",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "activationEvents": [
+    "*"
+  ],
+  "main": "./extension.js",
+  "browser": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "androidGit.refresh",
+        "title": "Git: Refresh Android Repository"
+      },
+      {
+        "command": "androidGit.init",
+        "title": "Git: Initialize Android Repository"
+      }
+    ]
+  }
+}
