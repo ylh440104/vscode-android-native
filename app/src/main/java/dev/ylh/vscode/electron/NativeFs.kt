@@ -1,5 +1,6 @@
 package dev.ylh.vscode.electron
 
+import android.util.Log
 import android.webkit.WebResourceResponse
 import org.json.JSONArray
 import org.json.JSONObject
@@ -17,6 +18,7 @@ class NativeFs(private val root: File) {
     }
 
     fun handle(path: String, query: String?): WebResourceResponse {
+        Log.i("NativeFs", path + "?" + (query ?: ""))
         val params = parseQuery(query)
         val result = runCatching {
             when (path) {

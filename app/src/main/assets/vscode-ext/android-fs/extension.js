@@ -1,5 +1,7 @@
 const vscode = require('vscode');
 
+const API = self.location.origin + '/native/fs/';
+
 function toBase64(bytes) {
   let binary = '';
   const chunk = 0x8000;
@@ -11,7 +13,7 @@ function toBase64(bytes) {
 
 async function request(action, params) {
   const search = new URLSearchParams(params || {}).toString();
-  const response = await fetch('/native/fs/' + action + '?' + search, { cache: 'no-store' });
+  const response = await fetch(API + action + '?' + search, { cache: 'no-store' });
   if (!response.ok) {
     throw vscode.FileSystemError.FileNotFound(search);
   }
@@ -45,18 +47,18 @@ class AndroidFileSystemProvider {
   async readDirectory(uri) {
     const result = await request('list', { path: uri.path });
     const entries = result.entries || [];
+    console.log('[android-fs] readDirectory ' + uri.path + ' -> ' + entries.length + ' entries');
     return entries.map(function (entry) {
       return [entry.name, entry.isDirectory ? vscode.FileType.Directory : vscode.FileType.File];
     });
   }
 
   async readFile(uri) {
-    const response = await fetch('/native/fs/read?path=' + encodeURIComponent(uri.path), { cache: 'no-store' });
+    const response = await fetch(API + 'read?path=' + encodeURIComponent(uri.path), { cache: 'no-store' });
     if (!response.ok) {
       throw vscode.FileSystemError.FileNotFound(uri);
     }
     const buffer = await response.arrayBuffer();
-    this.emitter.fire([{ type: vscode.FileChangeType.Changed, uri: uri }]);
     return new Uint8Array(buffer);
   }
 
@@ -85,7 +87,7 @@ class AndroidFileSystemProvider {
 function activate(context) {
   const provider = new AndroidFileSystemProvider();
   context.subscriptions.push(vscode.workspace.registerFileSystemProvider('android', provider, { isCaseSensitive: true }));
-  console.log('[android-fs] provider registered');
+  console.log('[android-fs] provider registered at ' + API);
   context.subscriptions.push(vscode.commands.registerCommand('androidFs.openWorkspace', async function () {
     await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.parse('android:/'), { forceNewWindow: false });
   }));
@@ -94,8 +96,10 @@ function activate(context) {
     console.log('[android-fs] workspace folders: ' + (folders ? folders.length : 0));
     if (!folders || folders.length === 0) {
       vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.parse('android:/'), { forceNewWindow: false });
+    } else {
+      vscode.commands.executeCommand('workbench.files.action.refreshFilesExplorer');
     }
-  }, 900);
+  }, 1200);
 }
 
 function deactivate() {}
