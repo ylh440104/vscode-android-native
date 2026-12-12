@@ -34,6 +34,8 @@ class Workspace(val root: File) {
         writeSeed("src/main.kt", kotlinSeed)
         writeSeed("src/app.js", javascriptSeed)
         writeSeed("src/styles.css", cssSeed)
+        writeSeed("go.mod", goModSeed)
+        writeSeed("main.go", goSeed)
         revision++
     }
 
@@ -220,6 +222,26 @@ app.get("/", (request, response) => {
 app.listen(port, () => {
   console.log("server ready on port " + port);
 });
+""".trimIndent()
+
+    private val goModSeed = """
+module example.com/demo
+
+go 1.21
+""".trimIndent()
+
+    private val goSeed = """
+package main
+
+import "fmt"
+
+func Greet(name string) string {
+	return "Hello, " + name
+}
+
+func main() {
+	fmt.Println(Greet("Visual Studio Code"))
+}
 """.trimIndent()
 
     private val cssSeed = """

@@ -118,6 +118,9 @@ function activate(context) {
       });
       setTimeout(function () {
         vscode.commands.executeCommand('vscode.open', vscode.Uri.parse('android:/src/main.kt')).then(null, function () {});
+        setTimeout(function () {
+          vscode.commands.executeCommand('vscode.open', vscode.Uri.parse('android:/main.go')).then(null, function () {});
+        }, 800);
       }, 800);
     }, 1500);
   }, 1200);

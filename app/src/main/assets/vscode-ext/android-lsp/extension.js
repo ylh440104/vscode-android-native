@@ -89,14 +89,25 @@ async function ensureInitialized(languageId) {
   }
   initializedLanguages.add(key);
   try {
+    const id = nextId++;
+    const promise = new Promise(function (resolve, reject) {
+      pending.set(id, { resolve: resolve, reject: reject });
+    });
     await sendRaw({
       jsonrpc: '2.0',
-      id: nextId++,
+      id: id,
       method: 'initialize',
       params: { processId: null, rootUri: 'android:/', capabilities: {} }
     }, key);
+    const timeout = new Promise(function (resolve, reject) {
+      setTimeout(function () {
+        reject(new Error('init timeout'));
+      }, 30000);
+    });
+    const result = await Promise.race([promise, timeout]);
     await sendRaw({ jsonrpc: '2.0', method: 'initialized', params: {} }, key);
-    console.log('[android-lsp] initialized server for ' + key);
+    const name = result && result.serverInfo ? result.serverInfo.name : 'unknown';
+    console.log('[android-lsp] server for ' + key + ': ' + name);
   } catch (error) {
     initializedLanguages.delete(key);
     console.log('[android-lsp] init failed for ' + key + ': ' + error);
