@@ -1,0 +1,16 @@
+:root {
+  --background: #1e1e1e;
+  --foreground: #d4d4d4;
+  --accent: #007acc;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Segoe UI", sans-serif;
+}
+
+button:focus {
+  outline: 1px solid var(--accent);
+}
