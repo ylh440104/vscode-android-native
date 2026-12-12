@@ -33,7 +33,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ylh.vscode.R
+import dev.ylh.vscode.model.ActivityView
 import dev.ylh.vscode.model.AppState
+import dev.ylh.vscode.model.PanelTab
 import dev.ylh.vscode.theme.VsColors
 import dev.ylh.vscode.theme.VsDimens
 
@@ -42,10 +44,7 @@ private val menuTitles = listOf("File", "Edit", "Selection", "View", "Go", "Run"
 @Composable
 fun TitleBar(state: AppState) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(VsDimens.titleBarHeight)
-            .background(VsColors.titleBarActive),
+        modifier = Modifier.fillMaxWidth().height(VsDimens.titleBarHeight).background(VsColors.titleBarActive),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
@@ -87,10 +86,7 @@ private fun MenuBar(state: AppState) {
                         .clickable { openIndex = if (openIndex == index) -1 else index }
                         .padding(horizontal = 6.dp, vertical = 5.dp)
                 )
-                DropdownMenu(
-                    expanded = openIndex == index,
-                    onDismissRequest = { openIndex = -1 }
-                ) {
+                DropdownMenu(expanded = openIndex == index, onDismissRequest = { openIndex = -1 }) {
                     MenuContent(state, index) { openIndex = -1 }
                 }
             }
@@ -103,11 +99,15 @@ private fun MenuContent(state: AppState, index: Int, close: () -> Unit) {
     when (index) {
         0 -> {
             MenuItem("New Text File", "Ctrl+N") {
-                state.newFile()
+                state.newFile(state.workspace.root)
                 close()
             }
-            MenuItem("New Folder", "") {
-                state.newFolder()
+            MenuItem("New File...", "") {
+                state.newFileDialog(state.workspace.root)
+                close()
+            }
+            MenuItem("New Folder...", "") {
+                state.newFolder(state.workspace.root)
                 close()
             }
             MenuDivider()
@@ -119,6 +119,10 @@ private fun MenuContent(state: AppState, index: Int, close: () -> Unit) {
                 state.statusMessage = state.saveAll()
                 close()
             }
+            MenuItem("Auto Save", if (state.settings.autoSave) "On" else "Off") {
+                state.settings.setAutoSave(!state.settings.autoSave)
+                close()
+            }
             MenuDivider()
             MenuItem("Close Editor", "Ctrl+W") {
                 state.close(state.activeIndex)
@@ -128,9 +132,12 @@ private fun MenuContent(state: AppState, index: Int, close: () -> Unit) {
                 state.closeAll()
                 close()
             }
-            MenuDivider()
             MenuItem("Delete File", "") {
                 state.deleteActive()
+                close()
+            }
+            MenuDivider()
+            MenuItem("Exit", "") {
                 close()
             }
         }
@@ -145,11 +152,15 @@ private fun MenuContent(state: AppState, index: Int, close: () -> Unit) {
             }
             MenuDivider()
             MenuItem("Find", "Ctrl+F") {
-                state.toggleView(dev.ylh.vscode.model.ActivityView.SEARCH)
+                state.openFind()
                 close()
             }
             MenuItem("Replace", "Ctrl+H") {
-                state.toggleView(dev.ylh.vscode.model.ActivityView.SEARCH)
+                state.findVisible = true
+                close()
+            }
+            MenuItem("Find in Files", "Ctrl+Shift+F") {
+                state.setView(ActivityView.SEARCH)
                 close()
             }
         }
@@ -158,8 +169,12 @@ private fun MenuContent(state: AppState, index: Int, close: () -> Unit) {
                 state.statusMessage = "Selection is handled by the editor"
                 close()
             }
-            MenuItem("Expand Line Selection", "") {
-                state.statusMessage = "Selection is handled by the editor"
+            MenuItem("Copy Line Down", "Shift+Alt+Down") {
+                state.statusMessage = "Multi cursor editing is not available yet"
+                close()
+            }
+            MenuItem("Move Line Down", "Alt+Down") {
+                state.statusMessage = "Line moves are not available yet"
                 close()
             }
         }
@@ -168,8 +183,25 @@ private fun MenuContent(state: AppState, index: Int, close: () -> Unit) {
                 state.showPalette()
                 close()
             }
-            MenuItem("Open View", "") {
-                state.toggleView(dev.ylh.vscode.model.ActivityView.EXPLORER)
+            MenuDivider()
+            MenuItem("Explorer", "Ctrl+Shift+E") {
+                state.setView(ActivityView.EXPLORER)
+                close()
+            }
+            MenuItem("Search", "Ctrl+Shift+F") {
+                state.setView(ActivityView.SEARCH)
+                close()
+            }
+            MenuItem("Source Control", "Ctrl+Shift+G") {
+                state.setView(ActivityView.SOURCE_CONTROL)
+                close()
+            }
+            MenuItem("Run", "Ctrl+Shift+D") {
+                state.setView(ActivityView.RUN)
+                close()
+            }
+            MenuItem("Extensions", "Ctrl+Shift+X") {
+                state.setView(ActivityView.EXTENSIONS)
                 close()
             }
             MenuDivider()
@@ -181,38 +213,64 @@ private fun MenuContent(state: AppState, index: Int, close: () -> Unit) {
                 state.togglePanel()
                 close()
             }
-            MenuItem("Toggle Activity Bar", "") {
-                state.statusMessage = "Activity bar visibility is fixed in this build"
+            MenuItem("Toggle Word Wrap", "Alt+Z") {
+                state.settings.setWordWrap(!state.settings.wordWrap)
+                close()
+            }
+            MenuItem("Toggle Minimap", "") {
+                state.settings.setMinimap(!state.settings.minimap)
+                close()
+            }
+            MenuDivider()
+            MenuItem("Settings", "Ctrl+,") {
+                state.openSettings()
                 close()
             }
         }
         4 -> {
-            MenuItem("Go to File", "Ctrl+P") {
+            MenuItem("Go to File...", "Ctrl+P") {
                 state.showPalette()
                 close()
             }
-            MenuItem("Go to Symbol", "Ctrl+Shift+O") {
+            MenuItem("Go to Symbol...", "Ctrl+Shift+O") {
                 state.statusMessage = "Symbol navigation is not available yet"
+                close()
+            }
+            MenuItem("Go to Line/Column...", "Ctrl+G") {
+                state.statusMessage = "Go to line is not available yet"
                 close()
             }
         }
         5 -> {
             MenuItem("Start Debugging", "F5") {
-                state.toggleView(dev.ylh.vscode.model.ActivityView.RUN)
+                state.setView(ActivityView.RUN)
                 close()
             }
             MenuItem("Run Without Debugging", "Ctrl+F5") {
-                state.toggleView(dev.ylh.vscode.model.ActivityView.RUN)
+                state.setView(ActivityView.RUN)
+                close()
+            }
+            MenuItem("Toggle Breakpoint", "F9") {
+                state.statusMessage = "Breakpoints are not available yet"
                 close()
             }
         }
         6 -> {
             MenuItem("New Terminal", "Ctrl+Shift+`") {
-                state.statusMessage = "Integrated terminal is not available yet"
+                state.showPanel(PanelTab.TERMINAL)
                 close()
             }
-            MenuItem("Split Terminal", "") {
-                state.statusMessage = "Integrated terminal is not available yet"
+            MenuItem("Toggle Terminal", "Ctrl+`") {
+                state.togglePanel()
+                close()
+            }
+            MenuItem("Clear Terminal", "") {
+                state.terminal.clear()
+                close()
+            }
+            MenuItem("Kill Terminal", "") {
+                state.terminal.clear()
+                state.togglePanel()
                 close()
             }
         }
@@ -222,7 +280,7 @@ private fun MenuContent(state: AppState, index: Int, close: () -> Unit) {
                 close()
             }
             MenuItem("Documentation", "") {
-                state.statusMessage = "VS Code documentation is online"
+                state.statusMessage = "Documentation is available at code.visualstudio.com"
                 close()
             }
             MenuItem("Keyboard Shortcuts", "Ctrl+K Ctrl+S") {
@@ -231,7 +289,7 @@ private fun MenuContent(state: AppState, index: Int, close: () -> Unit) {
             }
             MenuDivider()
             MenuItem("About", "") {
-                state.statusMessage = "VS Code for Android 1.150.0"
+                state.aboutVisible = true
                 close()
             }
         }
@@ -242,7 +300,7 @@ private fun MenuContent(state: AppState, index: Int, close: () -> Unit) {
 private fun MenuItem(label: String, shortcut: String, action: () -> Unit) {
     DropdownMenuItem(
         text = {
-            Row(modifier = Modifier.width(238.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.width(250.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(text = label, color = VsColors.foreground, fontSize = 12.sp)
                 Spacer(modifier = Modifier.weight(1f))
                 if (shortcut.isNotEmpty()) {

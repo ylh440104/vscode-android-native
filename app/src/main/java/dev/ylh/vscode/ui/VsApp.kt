@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +41,12 @@ fun VsApp(state: AppState) {
                     if (state.sidebarVisible) {
                         SideBar(state, Modifier.width(VsDimens.sideBarWidth).fillMaxHeight())
                     }
-                    EditorArea(state, Modifier.weight(1f).fillMaxHeight())
+                    Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        EditorArea(state, Modifier.weight(1f).fillMaxWidth())
+                        if (state.panelVisible) {
+                            Panel(state, Modifier.height(240.dp))
+                        }
+                    }
                 }
                 StatusBar(state)
             }
@@ -58,6 +64,7 @@ fun VsApp(state: AppState) {
             if (state.paletteVisible) {
                 CommandPalette(state)
             }
+            AppDialogs(state)
         }
     }
 }

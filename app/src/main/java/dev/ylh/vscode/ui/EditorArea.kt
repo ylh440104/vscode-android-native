@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,10 +28,16 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -53,42 +60,71 @@ import dev.ylh.vscode.theme.VsDimens
 fun EditorArea(state: AppState, modifier: Modifier) {
     val doc = state.activeDoc
     Column(modifier = modifier.background(VsColors.editorBackground)) {
-        if (doc == null) {
-            WelcomePane(state, Modifier.weight(1f))
-        } else {
-            TabBar(state)
-            Breadcrumbs(doc)
-            CodeEditor(doc, Modifier.weight(1f))
+        when {
+            state.settingsVisible -> SettingsPane(state, Modifier.weight(1f))
+            doc == null -> WelcomePane(state, Modifier.weight(1f))
+            else -> {
+                TabBar(state)
+                if (state.settings.breadcrumbs) {
+                    Breadcrumbs(doc)
+                }
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    CodeEditor(state, doc, Modifier.fillMaxSize())
+                    if (state.findVisible) {
+                        FindWidget(state, doc, Modifier.align(Alignment.TopEnd).padding(8.dp))
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun TabBar(state: AppState) {
+    var menuOpen by remember { mutableStateOf(false) }
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(VsDimens.tabHeight)
-            .background(VsColors.sideBarBackground)
+        modifier = Modifier.fillMaxWidth().height(VsDimens.tabHeight).background(VsColors.sideBarBackground)
     ) {
         Row(modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
             state.openDocs.forEachIndexed { index, doc ->
                 TabItem(state, doc, index)
             }
         }
-        Box(
-            modifier = Modifier
-                .width(36.dp)
-                .fillMaxHeight()
-                .clickable { state.statusMessage = "Editor actions" },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.MoreHoriz,
-                contentDescription = "More Actions",
-                tint = VsColors.foreground,
-                modifier = Modifier.size(18.dp)
-            )
+        Box {
+            Box(
+                modifier = Modifier.width(36.dp).fillMaxHeight().clickable { menuOpen = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.MoreHoriz,
+                    contentDescription = "More Actions",
+                    tint = VsColors.foreground,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(text = "Save All", color = VsColors.foreground, fontSize = 12.sp) },
+                    onClick = {
+                        menuOpen = false
+                        state.statusMessage = state.saveAll()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(text = "Close All", color = VsColors.foreground, fontSize = 12.sp) },
+                    onClick = {
+                        menuOpen = false
+                        state.closeAll()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(text = "Close Others", color = VsColors.foreground, fontSize = 12.sp) },
+                    onClick = {
+                        menuOpen = false
+                        state.closeOthers()
+                    }
+                )
+            }
         }
     }
 }
@@ -153,10 +189,7 @@ private fun TabItem(state: AppState, doc: OpenDocument, index: Int) {
 @Composable
 private fun Breadcrumbs(doc: OpenDocument) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(VsDimens.breadcrumbHeight)
-            .padding(horizontal = 12.dp),
+        modifier = Modifier.fillMaxWidth().height(VsDimens.breadcrumbHeight).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -185,44 +218,145 @@ private fun Breadcrumbs(doc: OpenDocument) {
 }
 
 @Composable
-private fun CodeEditor(doc: OpenDocument, modifier: Modifier) {
-    val scrollState = rememberScrollState()
+private fun CodeEditor(state: AppState, doc: OpenDocument, modifier: Modifier) {
+    val settings = state.settings
+    val vertical = rememberScrollState()
+    val horizontal = rememberScrollState()
     val lines = doc.text.split('\n')
-    val transformation = remember(doc.language) { HighlightTransformation(doc.language) }
-    Row(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState)
-    ) {
-        Column(
-            modifier = Modifier
-                .width(62.dp)
-                .padding(top = 8.dp, end = 14.dp),
-            horizontalAlignment = Alignment.End
-        ) {
-            lines.indices.forEach { index ->
-                Text(
-                    text = (index + 1).toString(),
-                    color = VsColors.lineNumber,
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
-                    lineHeight = 20.sp
+    val lineHeight = (settings.fontSize + 7).sp
+    val transformation = remember(doc.language, state.findQuery) {
+        HighlightTransformation(doc.language, state.findQuery)
+    }
+    Row(modifier = modifier.verticalScroll(vertical)) {
+        if (settings.lineNumbers) {
+            Column(
+                modifier = Modifier.width(62.dp).padding(top = 8.dp, end = 14.dp),
+                horizontalAlignment = Alignment.End
+            ) {
+                for (index in lines.indices) {
+                    Text(
+                        text = (index + 1).toString(),
+                        color = VsColors.lineNumber,
+                        fontSize = (settings.fontSize - 1).sp,
+                        fontFamily = FontFamily.Monospace,
+                        lineHeight = lineHeight
+                    )
+                }
+            }
+        }
+        BoxWithConstraints(modifier = Modifier.weight(1f)) {
+            val longest = lines.maxOfOrNull { it.length } ?: 0
+            val contentWidth = if (settings.wordWrap) {
+                maxWidth
+            } else {
+                val needed = (longest * 8 + 32).dp
+                if (needed > maxWidth) needed else maxWidth
+            }
+            Box(modifier = Modifier.horizontalScroll(horizontal)) {
+                BasicTextField(
+                    value = doc.value,
+                    onValueChange = { doc.update(it) },
+                    modifier = Modifier
+                        .width(contentWidth)
+                        .padding(top = 8.dp, end = 12.dp, bottom = 12.dp),
+                    textStyle = TextStyle(
+                        color = VsColors.editorForeground,
+                        fontSize = settings.fontSize.sp,
+                        fontFamily = FontFamily.Monospace,
+                        lineHeight = lineHeight
+                    ),
+                    cursorBrush = SolidColor(VsColors.cursor),
+                    visualTransformation = transformation,
+                    decorationBox = { innerTextField ->
+                        Box(modifier = Modifier.padding(start = 4.dp)) {
+                            innerTextField()
+                        }
+                    }
                 )
             }
         }
-        BasicTextField(
-            value = doc.value,
-            onValueChange = { doc.update(it) },
-            modifier = Modifier.weight(1f).padding(top = 8.dp, end = 12.dp, bottom = 12.dp),
-            textStyle = TextStyle(
-                color = VsColors.editorForeground,
-                fontSize = 13.sp,
-                fontFamily = FontFamily.Monospace,
-                lineHeight = 20.sp
-            ),
-            cursorBrush = SolidColor(VsColors.cursor),
-            visualTransformation = transformation
-        )
+    }
+}
+
+@Composable
+private fun FindWidget(state: AppState, doc: OpenDocument, modifier: Modifier) {
+    val count = doc.matchCount(state.findQuery)
+    Column(
+        modifier = modifier
+            .width(320.dp)
+            .background(VsColors.widgetBackground)
+            .padding(8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .background(VsColors.inputBackground)
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+            ) {
+                if (state.findQuery.isEmpty()) {
+                    Text(text = "Find", color = VsColors.inputPlaceholder, fontSize = 12.sp)
+                }
+                BasicTextField(
+                    value = state.findQuery,
+                    onValueChange = { state.findQuery = it },
+                    singleLine = true,
+                    textStyle = TextStyle(color = VsColors.inputForeground, fontSize = 12.sp),
+                    cursorBrush = SolidColor(VsColors.cursor),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(text = count.toString(), color = VsColors.description, fontSize = 11.sp)
+            Spacer(modifier = Modifier.width(8.dp))
+            Box(
+                modifier = Modifier.size(20.dp).clickable {
+                    state.findVisible = false
+                    state.findQuery = ""
+                },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "Close Find",
+                    tint = VsColors.foreground,
+                    modifier = Modifier.size(13.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .background(VsColors.inputBackground)
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+            ) {
+                if (state.findReplaceQuery.isEmpty()) {
+                    Text(text = "Replace", color = VsColors.inputPlaceholder, fontSize = 12.sp)
+                }
+                BasicTextField(
+                    value = state.findReplaceQuery,
+                    onValueChange = { state.findReplaceQuery = it },
+                    singleLine = true,
+                    textStyle = TextStyle(color = VsColors.inputForeground, fontSize = 12.sp),
+                    cursorBrush = SolidColor(VsColors.cursor),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            TextButton(onClick = {
+                doc.replaceNext(state.findQuery, state.findReplaceQuery)
+            }) {
+                Text(text = "Replace", color = VsColors.focusBorder, fontSize = 11.sp)
+            }
+            TextButton(onClick = {
+                val replaced = doc.replaceAll(state.findQuery, state.findReplaceQuery)
+                state.statusMessage = "Replaced " + replaced + " occurrence(s)"
+            }) {
+                Text(text = "All", color = VsColors.focusBorder, fontSize = 11.sp)
+            }
+        }
     }
 }
 
@@ -246,9 +380,29 @@ private fun WelcomePane(state: AppState, modifier: Modifier) {
             Text(text = "Editing evolved", color = VsColors.description, fontSize = 13.sp)
             Spacer(modifier = Modifier.height(30.dp))
             Row {
-                WelcomeLink("New File", Icons.Filled.Add) { state.newFile() }
+                WelcomeLink("New File", Icons.Filled.Add) { state.newFile(state.workspace.root) }
                 Spacer(modifier = Modifier.width(26.dp))
                 WelcomeLink("Command Palette", Icons.Filled.Search) { state.showPalette() }
+            }
+            Spacer(modifier = Modifier.height(28.dp))
+            Text(text = "RECENT", color = VsColors.description, fontSize = 11.sp, letterSpacing = 1.sp)
+            Spacer(modifier = Modifier.height(8.dp))
+            state.openDocs.take(5).forEach { doc ->
+                Row(
+                    modifier = Modifier
+                        .clickable { state.open(doc.file) }
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.InsertDriveFile,
+                        contentDescription = null,
+                        tint = fileIconColor(doc.file.name),
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = doc.file.name, color = Color(0xFF3794FF), fontSize = 12.sp)
+                }
             }
         }
     }

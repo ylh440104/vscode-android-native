@@ -1,5 +1,6 @@
 package dev.ylh.vscode.editor
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -9,10 +10,24 @@ import androidx.compose.ui.text.input.VisualTransformation
 import dev.ylh.vscode.model.Language
 import dev.ylh.vscode.theme.VsSyntax
 
-class HighlightTransformation(private val language: Language) : VisualTransformation {
+class HighlightTransformation(private val language: Language, private val query: String = "") : VisualTransformation {
 
     override fun filter(text: AnnotatedString): TransformedText {
-        return TransformedText(Highlighter.highlight(text.text, language), OffsetMapping.Identity)
+        val base = Highlighter.highlight(text.text, language)
+        if (query.isEmpty()) {
+            return TransformedText(base, OffsetMapping.Identity)
+        }
+        val builder = AnnotatedString.Builder(base)
+        var index = text.text.indexOf(query, 0, ignoreCase = true)
+        while (index >= 0) {
+            builder.addStyle(
+                SpanStyle(background = Color(0xFF515C6A)),
+                index,
+                (index + query.length).coerceAtMost(text.text.length)
+            )
+            index = text.text.indexOf(query, index + query.length, ignoreCase = true)
+        }
+        return TransformedText(builder.toAnnotatedString(), OffsetMapping.Identity)
     }
 }
 
@@ -109,7 +124,7 @@ object Highlighter {
 
     private val cTypes = setOf(
         "size_t", "int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t",
-        "uint64_t", "string", "vector", "map", "set", "std", "cout", "cin", "endl", "NULL", "nullptr_t"
+        "uint64_t", "string", "vector", "map", "set", "std", "cout", "cin", "endl", "NULL"
     )
 
     private val shellKeywords = setOf(
@@ -363,7 +378,7 @@ object Highlighter {
             }
             if (c == '#') {
                 var j = i + 1
-                while (j < n && (src[j].isLetterOrDigit())) {
+                while (j < n && src[j].isLetterOrDigit()) {
                     j++
                 }
                 out.add(Mark(i, j, numberStyle))
@@ -381,7 +396,6 @@ object Highlighter {
                 }
                 val style = when {
                     k < n && src[k] == ':' && i > 0 && src[i - 1] != '.' && j > i -> propertyStyle
-                    src[i] == '.' || src[i] == ':' -> tagStyle
                     else -> tagStyle
                 }
                 out.add(Mark(i, j, style))
@@ -403,15 +417,10 @@ object Highlighter {
             val content = line.trimStart()
             val indent = line.length - content.length
             when {
-                content.startsWith("#") -> {
-                    out.add(Mark(lineStart, lineEnd, headingStyle))
-                }
-                content.startsWith("```") -> {
-                    out.add(Mark(lineStart, lineEnd, commentStyle))
-                }
-                content.startsWith("- ") || content.startsWith("* ") || content.startsWith("> ") -> {
+                content.startsWith("#") -> out.add(Mark(lineStart, lineEnd, headingStyle))
+                content.startsWith("```") -> out.add(Mark(lineStart, lineEnd, commentStyle))
+                content.startsWith("- ") || content.startsWith("* ") || content.startsWith("> ") ->
                     out.add(Mark(lineStart + indent, lineStart + indent + 1, markerStyle))
-                }
             }
             lineStart = lineEnd + 1
         }

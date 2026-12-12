@@ -26,12 +26,14 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ylh.vscode.model.ActivityView
 import dev.ylh.vscode.model.AppState
+import dev.ylh.vscode.model.PanelTab
 import dev.ylh.vscode.theme.VsColors
 
 private data class PaletteCommand(
@@ -64,12 +67,16 @@ private data class PaletteCommand(
 
 private fun paletteCommands(state: AppState): List<PaletteCommand> {
     return listOf(
-        PaletteCommand("New File", "File", Icons.Filled.Add) { state.newFile() },
+        PaletteCommand("New File", "File", Icons.Filled.Add) { state.newFile(state.workspace.root) },
+        PaletteCommand("New File...", "File", Icons.Filled.Add) { state.newFileDialog(state.workspace.root) },
+        PaletteCommand("New Folder...", "File", Icons.Filled.Add) { state.newFolder(state.workspace.root) },
         PaletteCommand("Save", "Ctrl+S", Icons.Filled.Save) { state.statusMessage = state.saveActive() },
         PaletteCommand("Save All", "Ctrl+K S", Icons.Filled.Save) { state.statusMessage = state.saveAll() },
         PaletteCommand("Close Editor", "Ctrl+W", Icons.Filled.Close) { state.close(state.activeIndex) },
         PaletteCommand("Close All Editors", "", Icons.Filled.Close) { state.closeAll() },
         PaletteCommand("Delete Active File", "", Icons.Filled.Delete) { state.deleteActive() },
+        PaletteCommand("Find", "Ctrl+F", Icons.Filled.Search) { state.openFind() },
+        PaletteCommand("Replace", "Ctrl+H", Icons.Filled.Search) { state.findVisible = true },
         PaletteCommand("Show Explorer", "Ctrl+Shift+E", Icons.Filled.Description) {
             state.setView(ActivityView.EXPLORER)
         },
@@ -87,12 +94,17 @@ private fun paletteCommands(state: AppState): List<PaletteCommand> {
         },
         PaletteCommand("View: Toggle Side Bar", "Ctrl+B", Icons.Filled.Description) { state.toggleSidebar() },
         PaletteCommand("View: Toggle Panel", "Ctrl+J", Icons.Filled.Description) { state.togglePanel() },
+        PaletteCommand("Show Problems", "Ctrl+Shift+M", Icons.Filled.Error) { state.showPanel(PanelTab.PROBLEMS) },
+        PaletteCommand("Show Output", "Ctrl+Shift+U", Icons.Filled.Warning) { state.showPanel(PanelTab.OUTPUT) },
+        PaletteCommand("Show Terminal", "Ctrl+`", Icons.Filled.Description) { state.showPanel(PanelTab.TERMINAL) },
+        PaletteCommand("Toggle Word Wrap", "Alt+Z", Icons.Filled.Description) {
+            state.settings.setWordWrap(!state.settings.wordWrap)
+        },
+        PaletteCommand("Preferences: Open Settings", "Ctrl+,", Icons.Filled.Settings) { state.openSettings() },
         PaletteCommand("Developer: Reload Window", "", Icons.Filled.Refresh) {
             state.statusMessage = "Window reloaded"
         },
-        PaletteCommand("Preferences: Open Settings", "", Icons.Filled.Settings) {
-            state.statusMessage = "Settings are not available yet"
-        }
+        PaletteCommand("Help: About", "", Icons.Filled.Settings) { state.aboutVisible = true }
     )
 }
 

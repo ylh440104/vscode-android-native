@@ -20,6 +20,10 @@ class Workspace(val root: File) {
         }
     }
 
+    fun refresh() {
+        revision++
+    }
+
     fun ensureSeed() {
         if (root.list()?.isNotEmpty() == true) {
             return
