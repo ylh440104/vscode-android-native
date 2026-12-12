@@ -18,7 +18,7 @@ product = {
         "update.mode": "none",
         "extensions.autoUpdate": False,
         "extensions.autoCheckUpdates": False,
-        "workbench.startupEditor": "welcomePage",
+        "workbench.startupEditor": "none",
         "workbench.tips.enabled": False,
         "workbench.welcomePage.walkthroughs.openOnInstall": False
     },
