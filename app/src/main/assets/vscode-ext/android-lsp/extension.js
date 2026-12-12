@@ -237,6 +237,68 @@ function activate(context) {
     }
   }));
 
+  const legend = new vscode.SemanticTokensLegend(
+    ['keyword', 'string', 'number', 'comment', 'function', 'variable', 'type', 'class', 'operator'],
+    []
+  );
+
+  context.subscriptions.push(vscode.languages.registerDocumentSemanticTokensProvider(SELECTOR, {
+    provideDocumentSemanticTokens: async function (document) {
+      const result = await request('textDocument/semanticTokens/full', {
+        textDocument: { uri: document.uri.toString() }
+      });
+      const data = (result && result.data) || [];
+      return new vscode.SemanticTokens(new Uint32Array(data), 'android-lsp');
+    }
+  }, legend));
+
+  context.subscriptions.push(vscode.languages.registerDocumentHighlightProvider(SELECTOR, {
+    provideDocumentHighlights: async function (document, position) {
+      const items = await request('textDocument/documentHighlight', {
+        textDocument: { uri: document.uri.toString() },
+        position: { line: position.line, character: position.character }
+      });
+      return (items || []).map(function (item) {
+        const kind = item.kind === 2 ? vscode.DocumentHighlightKind.Write : vscode.DocumentHighlightKind.Read;
+        return new vscode.DocumentHighlight(toRange(item.range), kind);
+      });
+    }
+  }));
+
+  context.subscriptions.push(vscode.languages.registerFoldingRangeProvider(SELECTOR, {
+    provideFoldingRanges: async function (document) {
+      const items = await request('textDocument/foldingRange', {
+        textDocument: { uri: document.uri.toString() }
+      });
+      return (items || []).map(function (item) {
+        return new vscode.FoldingRange(item.startLine, item.endLine, vscode.FoldingRangeKind.Region);
+      });
+    }
+  }));
+
+  context.subscriptions.push(vscode.languages.registerSignatureHelpProvider(SELECTOR, {
+    provideSignatureHelp: async function (document, position) {
+      const result = await request('textDocument/signatureHelp', {
+        textDocument: { uri: document.uri.toString() },
+        position: { line: position.line, character: position.character }
+      });
+      if (!result || !result.signatures) {
+        return undefined;
+      }
+      const help = new vscode.SignatureHelp();
+      help.signatures = result.signatures.map(function (signature) {
+        const information = new vscode.SignatureInformation(signature.label, new vscode.MarkdownString(signature.label));
+        information.parameters = (signature.parameters || []).map(function (parameter) {
+          return new vscode.ParameterInformation(parameter.label);
+        });
+        return information;
+      });
+      help.activeSignature = result.activeSignature || 0;
+      help.activeParameter = result.activeParameter || 0;
+      return help;
+    }
+  }, '(', ','));
+
   context.subscriptions.push(vscode.commands.registerCommand('androidLsp.restart', async function () {
     diagnostics.clear();
     try {
