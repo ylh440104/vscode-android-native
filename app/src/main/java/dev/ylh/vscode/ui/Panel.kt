@@ -127,9 +127,9 @@ private fun TerminalView(state: AppState) {
                 Text(
                     text = line.text,
                     color = color,
-                    fontSize = 12.sp,
+                    fontSize = state.settings.terminalFontSize.sp,
                     fontFamily = FontFamily.Monospace,
-                    lineHeight = 17.sp
+                    lineHeight = (state.settings.terminalFontSize + 5).sp
                 )
             }
         }
@@ -140,14 +140,14 @@ private fun TerminalView(state: AppState) {
             Text(
                 text = "\u0024",
                 color = Color(0xFF89D185),
-                fontSize = 12.sp,
+                fontSize = state.settings.terminalFontSize.sp,
                 fontFamily = FontFamily.Monospace
             )
             BasicTextField(
                 value = command,
                 onValueChange = { command = it },
                 singleLine = true,
-                textStyle = TextStyle(color = Color(0xFFCCCCCC), fontSize = 12.sp, fontFamily = FontFamily.Monospace),
+                textStyle = TextStyle(color = Color(0xFFCCCCCC), fontSize = state.settings.terminalFontSize.sp, fontFamily = FontFamily.Monospace),
                 cursorBrush = SolidColor(VsColors.cursor),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = {

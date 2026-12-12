@@ -10,10 +10,14 @@ import androidx.compose.ui.text.input.VisualTransformation
 import dev.ylh.vscode.model.Language
 import dev.ylh.vscode.theme.VsSyntax
 
-class HighlightTransformation(private val language: Language, private val query: String = "") : VisualTransformation {
+class HighlightTransformation(
+    private val language: Language,
+    private val query: String = "",
+    private val colorizeBrackets: Boolean = true
+) : VisualTransformation {
 
     override fun filter(text: AnnotatedString): TransformedText {
-        val base = Highlighter.highlight(text.text, language)
+        val base = Highlighter.highlight(text.text, language, colorizeBrackets)
         if (query.isEmpty()) {
             return TransformedText(base, OffsetMapping.Identity)
         }
@@ -51,6 +55,12 @@ object Highlighter {
     private val headingStyle = SpanStyle(color = VsSyntax.heading, fontWeight = FontWeight.Bold)
     private val linkStyle = SpanStyle(color = VsSyntax.link)
     private val markerStyle = SpanStyle(color = VsSyntax.marker)
+
+    private val bracketColors = listOf(
+        Color(0xFFFFD700),
+        Color(0xFFDA70D6),
+        Color(0xFF179FFF)
+    )
 
     private val controlWords = setOf(
         "if", "else", "when", "for", "while", "do", "try", "catch", "finally", "return",
@@ -133,7 +143,7 @@ object Highlighter {
         "read", "printf", "test", "set", "unset", "eval", "exec"
     )
 
-    fun highlight(code: String, language: Language): AnnotatedString {
+    fun highlight(code: String, language: Language, colorizeBrackets: Boolean = true): AnnotatedString {
         if (code.isEmpty()) {
             return AnnotatedString("")
         }
@@ -148,6 +158,26 @@ object Highlighter {
         for (mark in marks) {
             if (mark.end > mark.start) {
                 builder.addStyle(mark.style, mark.start, mark.end.coerceAtMost(code.length))
+            }
+        }
+        if (colorizeBrackets) {
+            var level = 0
+            for (index in code.indices) {
+                val color = when (code[index]) {
+                    '(', '[', '{' -> {
+                        val picked = bracketColors[level % bracketColors.size]
+                        level++
+                        picked
+                    }
+                    ')', ']', '}' -> {
+                        level = (level - 1).coerceAtLeast(0)
+                        bracketColors[level % bracketColors.size]
+                    }
+                    else -> null
+                }
+                if (color != null) {
+                    builder.addStyle(SpanStyle(color = color), index, index + 1)
+                }
             }
         }
         return builder.toAnnotatedString()

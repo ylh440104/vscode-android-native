@@ -1,5 +1,6 @@
 package dev.ylh.vscode.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,6 +41,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -224,57 +227,93 @@ private fun CodeEditor(state: AppState, doc: OpenDocument, modifier: Modifier) {
     val horizontal = rememberScrollState()
     val lines = doc.text.split('\n')
     val lineHeight = (settings.fontSize + 7).sp
-    val transformation = remember(doc.language, state.findQuery) {
-        HighlightTransformation(doc.language, state.findQuery)
+    val transformation = remember(doc.language, state.findQuery, settings.bracketPairColorization) {
+        HighlightTransformation(doc.language, state.findQuery, settings.bracketPairColorization)
     }
-    Row(modifier = modifier.verticalScroll(vertical)) {
-        if (settings.lineNumbers) {
-            Column(
-                modifier = Modifier.width(62.dp).padding(top = 8.dp, end = 14.dp),
-                horizontalAlignment = Alignment.End
-            ) {
-                for (index in lines.indices) {
-                    Text(
-                        text = (index + 1).toString(),
-                        color = VsColors.lineNumber,
-                        fontSize = (settings.fontSize - 1).sp,
-                        fontFamily = FontFamily.Monospace,
-                        lineHeight = lineHeight
+    Row(modifier = modifier) {
+        Row(modifier = Modifier.weight(1f).verticalScroll(vertical)) {
+            if (settings.lineNumbers) {
+                Column(
+                    modifier = Modifier.width(62.dp).padding(top = 8.dp, end = 14.dp),
+                    horizontalAlignment = Alignment.End
+                ) {
+                    for (index in lines.indices) {
+                        Text(
+                            text = (index + 1).toString(),
+                            color = VsColors.lineNumber,
+                            fontSize = (settings.fontSize - 1).sp,
+                            fontFamily = FontFamily.Monospace,
+                            lineHeight = lineHeight
+                        )
+                    }
+                }
+            }
+            BoxWithConstraints(modifier = Modifier.weight(1f)) {
+                val longest = lines.maxOfOrNull { it.length } ?: 0
+                val contentWidth = if (settings.wordWrap) {
+                    maxWidth
+                } else {
+                    val needed = (longest * 8 + 32).dp
+                    if (needed > maxWidth) needed else maxWidth
+                }
+                Box(modifier = Modifier.horizontalScroll(horizontal)) {
+                    BasicTextField(
+                        value = doc.value,
+                        onValueChange = {
+                            doc.update(it)
+                            if (settings.autoSave) {
+                                doc.save()
+                            }
+                        },
+                        modifier = Modifier
+                            .width(contentWidth)
+                            .padding(top = 8.dp, end = 12.dp, bottom = 12.dp),
+                        textStyle = TextStyle(
+                            color = VsColors.editorForeground,
+                            fontSize = settings.fontSize.sp,
+                            fontFamily = FontFamily.Monospace,
+                            lineHeight = lineHeight
+                        ),
+                        cursorBrush = SolidColor(VsColors.cursor),
+                        visualTransformation = transformation,
+                        decorationBox = { innerTextField ->
+                            Box(modifier = Modifier.padding(start = 4.dp)) {
+                                innerTextField()
+                            }
+                        }
                     )
                 }
             }
         }
-        BoxWithConstraints(modifier = Modifier.weight(1f)) {
-            val longest = lines.maxOfOrNull { it.length } ?: 0
-            val contentWidth = if (settings.wordWrap) {
-                maxWidth
-            } else {
-                val needed = (longest * 8 + 32).dp
-                if (needed > maxWidth) needed else maxWidth
-            }
-            Box(modifier = Modifier.horizontalScroll(horizontal)) {
-                BasicTextField(
-                    value = doc.value,
-                    onValueChange = { doc.update(it) },
-                    modifier = Modifier
-                        .width(contentWidth)
-                        .padding(top = 8.dp, end = 12.dp, bottom = 12.dp),
-                    textStyle = TextStyle(
-                        color = VsColors.editorForeground,
-                        fontSize = settings.fontSize.sp,
-                        fontFamily = FontFamily.Monospace,
-                        lineHeight = lineHeight
-                    ),
-                    cursorBrush = SolidColor(VsColors.cursor),
-                    visualTransformation = transformation,
-                    decorationBox = { innerTextField ->
-                        Box(modifier = Modifier.padding(start = 4.dp)) {
-                            innerTextField()
-                        }
-                    }
+        if (settings.minimap) {
+            Minimap(lines, Modifier.fillMaxHeight().width(64.dp))
+        }
+    }
+}
+
+@Composable
+private fun Minimap(lines: List<String>, modifier: Modifier) {
+    Canvas(modifier = modifier.background(Color(0xFF1E1E1E))) {
+        val total = lines.size.coerceAtLeast(1)
+        val lineHeight = size.height / total
+        val step = if (total > 600) 3 else if (total > 300) 2 else 1
+        var index = 0
+        while (index < total) {
+            val length = lines[index].length.coerceAtMost(120)
+            if (length > 0) {
+                drawRect(
+                    color = Color(0x66555555),
+                    topLeft = Offset(6f, index * lineHeight),
+                    size = Size(length * 0.55f, (lineHeight * 0.6f).coerceAtLeast(1f))
                 )
             }
+            index += step
         }
+        drawRect(
+            color = Color(0x1AFFFFFF),
+            topLeft = Offset.Zero,
+            size = Size(size.width, size.height * 0.35f)
+        )
     }
 }
 

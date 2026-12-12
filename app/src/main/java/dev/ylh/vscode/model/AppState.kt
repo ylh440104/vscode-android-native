@@ -47,6 +47,10 @@ class AppState(context: Context) {
 
     val terminal = TerminalSession()
 
+    val git = GitRepo(File(filesDir, "workspace"))
+
+    val extensions = ExtensionsController(File(filesDir, "extensions"))
+
     val openDocs = mutableStateListOf<OpenDocument>()
 
     var activeIndex by mutableStateOf(-1)

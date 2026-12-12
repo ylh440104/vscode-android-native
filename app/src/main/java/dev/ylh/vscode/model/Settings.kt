@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import org.json.JSONObject
 
 class AppSettings(private val preferences: SharedPreferences) {
 
@@ -29,6 +30,9 @@ class AppSettings(private val preferences: SharedPreferences) {
         private set
 
     var breadcrumbs by mutableStateOf(preferences.getBoolean("breadcrumbs", true))
+        private set
+
+    var terminalFontSize by mutableStateOf(preferences.getInt("terminalFontSize", 12))
         private set
 
     fun updateFontSize(value: Int) {
@@ -71,6 +75,38 @@ class AppSettings(private val preferences: SharedPreferences) {
         persistence()
     }
 
+    fun updateTerminalFontSize(value: Int) {
+        terminalFontSize = value.coerceIn(9, 22)
+        persistence()
+    }
+
+    fun reset() {
+        fontSize = 13
+        tabSize = 4
+        wordWrap = false
+        minimap = true
+        lineNumbers = true
+        autoSave = false
+        bracketPairColorization = true
+        breadcrumbs = true
+        terminalFontSize = 12
+        persistence()
+    }
+
+    fun toJson(): String {
+        return JSONObject()
+            .put("editor.fontSize", fontSize)
+            .put("editor.tabSize", tabSize)
+            .put("editor.wordWrap", if (wordWrap) "on" else "off")
+            .put("editor.lineNumbers", if (lineNumbers) "on" else "off")
+            .put("editor.minimap.enabled", minimap)
+            .put("editor.bracketPairColorization.enabled", bracketPairColorization)
+            .put("files.autoSave", if (autoSave) "afterDelay" else "off")
+            .put("breadcrumbs.enabled", breadcrumbs)
+            .put("terminal.fontSize", terminalFontSize)
+            .toString(2)
+    }
+
     fun persistence() {
         preferences.edit()
             .putInt("fontSize", fontSize)
@@ -81,6 +117,7 @@ class AppSettings(private val preferences: SharedPreferences) {
             .putBoolean("autoSave", autoSave)
             .putBoolean("bracketPairColorization", bracketPairColorization)
             .putBoolean("breadcrumbs", breadcrumbs)
+            .putInt("terminalFontSize", terminalFontSize)
             .apply()
     }
 }
