@@ -167,10 +167,6 @@ function notify(method, params, languageId) {
   sendRaw({ jsonrpc: '2.0', method: method, params: params || {} }, languageId).catch(function () {});
 }
 
-async function ensureServer(languageId) {
-  await ensureInitialized(languageId);
-}
-
 function activate(context) {
   const collection = vscode.languages.createDiagnosticCollection('android-lsp');
   const timers = new Map();
