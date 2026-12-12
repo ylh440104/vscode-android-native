@@ -56,8 +56,15 @@ jobs:
           sudo apt-get update -qq > /dev/null 2>&1 || true
           sudo apt-get install -y -qq golang-go > /dev/null 2>&1 || true
           go version || exit 0
-          export GOOS=android GOARCH=arm64 CGO_ENABLED=0
-          go install golang.org/x/tools/gopls@latest 2>&1 | tail -5 || true
+          NDK="$ANDROID_NDK_LATEST_HOME"
+          if [ -z "$NDK" ]; then NDK="$ANDROID_NDK_HOME"; fi
+          if [ -z "$NDK" ]; then NDK=$(ls -d /usr/local/lib/android/sdk/ndk/* 2>/dev/null | tail -1); fi
+          echo "ndk=$NDK"
+          export GOOS=android GOARCH=arm64 CGO_ENABLED=1
+          export CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang"
+          export CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang++"
+          ls -l "$CC" || true
+          go install golang.org/x/tools/gopls@latest 2>&1 | tail -30 || true
           mkdir -p app/src/main/assets/toolchains
           if [ -f "$HOME/go/bin/gopls" ]; then
             cp "$HOME/go/bin/gopls" app/src/main/assets/toolchains/gopls
