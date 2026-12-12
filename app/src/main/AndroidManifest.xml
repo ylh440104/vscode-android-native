@@ -24,7 +24,7 @@
         <activity
             android:name=".electron.ElectronActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
-            android:exported="false"
+            android:exported="true"
             android:theme="@style/Theme.VsCode" />
 
     </application>
