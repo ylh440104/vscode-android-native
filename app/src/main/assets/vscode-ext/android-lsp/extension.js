@@ -23,13 +23,25 @@ async function post(message) {
     body: JSON.stringify(message)
   });
   const text = await response.text();
-  return text ? JSON.parse(text) : {};
+  if (!response.ok) {
+    console.log('[android-lsp] http ' + response.status + ' ' + text.slice(0, 200));
+  }
+  if (!text) {
+    return {};
+  }
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    console.log('[android-lsp] bad json from ' + base + ': ' + text.slice(0, 200));
+    return {};
+  }
 }
 
 async function request(method, params) {
   const id = nextId++;
   const data = await post({ jsonrpc: '2.0', id: id, method: method, params: params || {} });
   if (data && data.error) {
+    console.log('[android-lsp] error for ' + method + ': ' + JSON.stringify(data.error));
     throw new Error(data.error.message || 'lsp error');
   }
   return data ? data.result : undefined;
