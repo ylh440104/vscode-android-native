@@ -150,7 +150,7 @@ class GitRepo(private val root: File) {
                 }
                 when {
                     line.startsWith("parent ") -> if (parent == null) parent = line.removePrefix("parent ").trim()
-                    line.startsWith("author ") -> author = line.removePrefix("author ").substringBeforeLast(">").trim()
+                    line.startsWith("author ") -> author = line.removePrefix("author ").substringBeforeLast(" ").trim()
                 }
             } else {
                 message = message + line + "\n"

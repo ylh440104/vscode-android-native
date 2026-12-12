@@ -39,6 +39,7 @@ class NativeFs(private val root: File, private val portProvider: () -> Int = { 0
                 "/native/git/log" -> gitLog(params)
                 "/native/git/init" -> gitInit()
                 "/native/git/commit" -> gitCommit(params)
+                "/native/git/push" -> gitPush(params)
                 "/native/git/stage" -> gitStage()
                 "/native/lang/complete" -> text(languageService.complete(params["path"] ?: "/", (params["line"] ?: "0").toIntOrNull() ?: 0, (params["column"] ?: "0").toIntOrNull() ?: 0))
                 "/native/lang/hover" -> text(languageService.hover(params["path"] ?: "/", (params["line"] ?: "0").toIntOrNull() ?: 0, (params["column"] ?: "0").toIntOrNull() ?: 0))
@@ -179,6 +180,20 @@ class NativeFs(private val root: File, private val portProvider: () -> Int = { 0
                 .put("commit", sha ?: "")
                 .put("branch", GitRepo(root).branch())
         )
+    }
+
+    private fun gitPush(params: Map<String, String>): WebResourceResponse {
+        val owner = params["owner"] ?: ""
+        val repo = params["repo"] ?: ""
+        val token = params["token"] ?: ""
+        val branch = params["branch"] ?: "main"
+        val message = params["message"] ?: "Update from VS Code for Android"
+        if (owner.isEmpty() || repo.isEmpty() || token.isEmpty()) {
+            return json(JSONObject().put("ok", false).put("error", "missing GitHub configuration"))
+        }
+        val result = runCatching { GitHubClient(token).push(root, owner, repo, branch, message) }
+            .getOrElse { JSONObject().put("ok", false).put("error", it.message ?: "push failed") }
+        return json(result)
     }
 
     private fun gitStage(): WebResourceResponse {

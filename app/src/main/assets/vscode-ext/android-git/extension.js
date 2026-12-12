@@ -62,6 +62,28 @@ function activate(context) {
     }
   }));
   scm.acceptInputCommand = { command: 'androidGit.commit', title: 'Commit' };
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.push', async function () {
+    const configuration = vscode.workspace.getConfiguration('androidGit');
+    const owner = configuration.get('owner', '');
+    const repo = configuration.get('repo', '');
+    const token = configuration.get('token', '');
+    const branch = configuration.get('branch', 'main') || 'main';
+    if (!owner || !repo || !token) {
+      vscode.window.showErrorMessage('Set androidGit.owner, androidGit.repo and androidGit.token in Settings first.');
+      return;
+    }
+    const message = scm.inputBox.value || 'Update from VS Code for Android';
+    const result = await call('/native/git/push?owner=' + encodeURIComponent(owner) +
+      '&repo=' + encodeURIComponent(repo) +
+      '&branch=' + encodeURIComponent(branch) +
+      '&token=' + encodeURIComponent(token) +
+      '&message=' + encodeURIComponent(message));
+    if (result && result.ok) {
+      vscode.window.showInformationMessage('Pushed to ' + owner + '/' + repo + ':' + branch + ' (' + result.commit.substring(0, 7) + ')');
+    } else {
+      vscode.window.showErrorMessage('Push failed: ' + (result && result.error ? result.error : 'unknown'));
+    }
+  }));
   context.subscriptions.push(vscode.commands.registerCommand('androidGit.init', async function () {
     await call('/native/git/init');
     await refresh();

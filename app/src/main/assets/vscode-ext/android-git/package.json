@@ -25,7 +25,36 @@
       {
         "command": "androidGit.commit",
         "title": "Git: Commit All Changes"
+      },
+      {
+        "command": "androidGit.push",
+        "title": "Git: Push to GitHub"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "Android Git",
+      "properties": {
+        "androidGit.owner": {
+          "type": "string",
+          "default": "",
+          "description": "GitHub repository owner"
+        },
+        "androidGit.repo": {
+          "type": "string",
+          "default": "",
+          "description": "GitHub repository name"
+        },
+        "androidGit.token": {
+          "type": "string",
+          "default": "",
+          "description": "GitHub personal access token"
+        },
+        "androidGit.branch": {
+          "type": "string",
+          "default": "main",
+          "description": "Branch to push"
+        }
+      }
+    }
   }
 }
