@@ -16,10 +16,6 @@ product = {
         "itemUrl": "https://open-vsx.org/vscode/item",
         "resourceUrlTemplate": "https://open-vsx.org/vscode/unpkg/{publisher}/{name}/{version}/{path}"
     },
-    "folderUri": {
-        "scheme": "android",
-        "path": "/"
-    },
     "additionalBuiltinExtensions": [
         {
             "scheme": "https",

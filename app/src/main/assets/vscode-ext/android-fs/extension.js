@@ -85,11 +85,17 @@ class AndroidFileSystemProvider {
 function activate(context) {
   const provider = new AndroidFileSystemProvider();
   context.subscriptions.push(vscode.workspace.registerFileSystemProvider('android', provider, { isCaseSensitive: true }));
+  console.log('[android-fs] provider registered');
   context.subscriptions.push(vscode.commands.registerCommand('androidFs.openWorkspace', async function () {
-    const root = await request('roots', {});
-    const uri = vscode.Uri.parse('android:/');
-    await vscode.commands.executeCommand('vscode.openFolder', uri, { forceNewWindow: false });
+    await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.parse('android:/'), { forceNewWindow: false });
   }));
+  setTimeout(function () {
+    const folders = vscode.workspace.workspaceFolders;
+    console.log('[android-fs] workspace folders: ' + (folders ? folders.length : 0));
+    if (!folders || folders.length === 0) {
+      vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.parse('android:/'), { forceNewWindow: false });
+    }
+  }, 900);
 }
 
 function deactivate() {}
