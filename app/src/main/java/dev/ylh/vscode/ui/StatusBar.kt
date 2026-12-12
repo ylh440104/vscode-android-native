@@ -32,6 +32,8 @@ import dev.ylh.vscode.theme.VsDimens
 fun StatusBar(state: AppState) {
     val doc = state.activeDoc
     val position = doc?.cursorPosition() ?: (1 to 1)
+    val diagnostics = androidx.compose.runtime.remember(doc?.text) { state.diagnostics() }
+    val errorCount = diagnostics.count { it.severity == dev.ylh.vscode.model.DiagnosticSeverity.ERROR }
     Row(
         modifier = Modifier.fillMaxWidth().height(VsDimens.statusBarHeight).background(VsColors.statusBar).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -60,7 +62,7 @@ fun StatusBar(state: AppState) {
                 tint = Color.White,
                 modifier = Modifier.size(12.dp)
             )
-            Text(text = " 0", color = Color.White, fontSize = 11.sp)
+            Text(text = " " + errorCount, color = Color.White, fontSize = 11.sp)
         }
         Spacer(modifier = Modifier.width(4.dp))
         Row(

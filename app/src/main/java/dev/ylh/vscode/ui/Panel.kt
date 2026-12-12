@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ylh.vscode.model.AppState
@@ -165,22 +166,70 @@ private fun TerminalView(state: AppState) {
 
 @Composable
 private fun ProblemsView(state: AppState) {
-    Row(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Icon(
-            imageVector = Icons.Filled.Check,
-            contentDescription = null,
-            tint = VsColors.success,
-            modifier = Modifier.size(16.dp)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = "No problems have been detected in the workspace.",
-            color = VsColors.foreground,
-            fontSize = 13.sp
-        )
+    val doc = state.activeDoc
+    val diagnostics = remember(doc?.text) { state.diagnostics() }
+    if (diagnostics.isEmpty()) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Check,
+                contentDescription = null,
+                tint = VsColors.success,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "No problems have been detected in the workspace.",
+                color = VsColors.foreground,
+                fontSize = 13.sp
+            )
+        }
+        return
+    }
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        items(diagnostics.size) { index ->
+            val diagnostic = diagnostics[index]
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(26.dp)
+                    .clickable {
+                        doc?.let { document ->
+                            val text = document.value.text
+                            var offset = 0
+                            var current = 1
+                            while (current < diagnostic.line && offset < text.length) {
+                                val next = text.indexOf('\n', offset)
+                                if (next < 0) {
+                                    break
+                                }
+                                offset = next + 1
+                                current++
+                            }
+                            document.update(document.value.copy(selection = TextRange(offset.coerceIn(0, text.length))))
+                        }
+                    }
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Error,
+                    contentDescription = null,
+                    tint = VsColors.error,
+                    modifier = Modifier.size(12.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = diagnostic.message, color = VsColors.foreground, fontSize = 12.sp)
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = (doc?.file?.name ?: "") + "  " + diagnostic.line + ":" + diagnostic.column,
+                    color = VsColors.description,
+                    fontSize = 11.sp
+                )
+            }
+        }
     }
 }
 

@@ -473,6 +473,11 @@ class AppState(context: Context) {
         )
     }
 
+    fun diagnostics(): List<Diagnostic> {
+        val doc = activeDoc ?: return emptyList()
+        return Diagnostics.analyze(doc.text)
+    }
+
     fun persist() {
         settings.persistence()
     }

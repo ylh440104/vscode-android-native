@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -60,6 +63,7 @@ import dev.ylh.vscode.model.GitChange
 import dev.ylh.vscode.model.GitCommit
 import dev.ylh.vscode.model.Language
 import dev.ylh.vscode.model.MarketplaceExtension
+import dev.ylh.vscode.model.Symbols
 import dev.ylh.vscode.model.TreeRow
 import dev.ylh.vscode.theme.VsColors
 import dev.ylh.vscode.theme.VsDimens
@@ -143,6 +147,51 @@ private fun ExplorerPane(state: AppState) {
         LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
             items(rows.size) { index ->
                 FileRow(state, rows[index])
+            }
+        }
+        OutlineSection(state)
+    }
+}
+
+@Composable
+private fun OutlineSection(state: AppState) {
+    val doc = state.activeDoc ?: return
+    val symbols = remember(doc.text, doc.language) { Symbols.extract(doc.text, doc.language) }
+    Text(
+        text = "OUTLINE",
+        color = VsColors.description,
+        fontSize = 11.sp,
+        letterSpacing = 1.sp,
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 6.dp, bottom = 2.dp)
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(150.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        if (symbols.isEmpty()) {
+            Text(
+                text = "No symbols found",
+                color = VsColors.description,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(start = 20.dp, top = 4.dp)
+            )
+        }
+        symbols.forEach { symbol ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(22.dp)
+                    .clickable {
+                        doc.update(doc.value.copy(selection = TextRange(symbol.offset.coerceIn(0, doc.text.length))))
+                    }
+                    .padding(start = 16.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = symbol.name, color = VsColors.foreground, fontSize = 12.sp)
+                Spacer(modifier = Modifier.weight(1f))
+                Text(text = symbol.line.toString(), color = VsColors.description, fontSize = 10.sp)
             }
         }
     }
