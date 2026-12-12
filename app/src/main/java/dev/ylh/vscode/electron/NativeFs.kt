@@ -11,7 +11,12 @@ import java.io.File
 import java.net.URLDecoder
 import java.util.Base64
 
-class NativeFs(private val root: File, private val portProvider: () -> Int = { 0 }) {
+class NativeFs(
+    private val root: File,
+    private val portProvider: () -> Int = { 0 },
+    private val libraryDir: String = "",
+    private val goroot: String = ""
+) {
 
     private val languageService = LanguageService(root)
 
@@ -34,7 +39,13 @@ class NativeFs(private val root: File, private val portProvider: () -> Int = { 0
                 "/native/fs/delete" -> delete(params)
                 "/native/fs/rename" -> rename(params)
                 "/native/fs/roots" -> roots()
-                "/native/config" -> json(JSONObject().put("port", portProvider()).put("root", root.absolutePath))
+                "/native/config" -> json(
+                    JSONObject()
+                        .put("port", portProvider())
+                        .put("root", root.absolutePath)
+                        .put("libraryDir", libraryDir)
+                        .put("goroot", File(root.parentFile, "goroot").absolutePath)
+                )
                 "/native/git/status" -> gitStatus()
                 "/native/git/log" -> gitLog(params)
                 "/native/git/init" -> gitInit()

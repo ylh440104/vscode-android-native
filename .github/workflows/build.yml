@@ -79,6 +79,33 @@ jobs:
             file app/src/main/jniLibs/arm64-v8a/libgopls.so || true
           fi
 
+      - name: Build go toolchain for android arm64
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          set -x
+          NDK="$ANDROID_NDK_LATEST_HOME"
+          if [ -z "$NDK" ]; then NDK="$ANDROID_NDK_HOME"; fi
+          if [ -z "$NDK" ]; then NDK=$(ls -d /usr/local/lib/android/sdk/ndk/* 2>/dev/null | tail -1); fi
+          export GOOS=android GOARCH=arm64 CGO_ENABLED=1
+          export CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang"
+          export CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang++"
+          GOROOT_DIR=$(go env GOROOT)
+          echo "goroot=$GOROOT_DIR"
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cd "$GOROOT_DIR/src"
+          go build -o "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libgo.so" cmd/go
+          echo "exit=$?"
+          ls -l "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libgo.so" || true
+          mkdir -p /tmp/goroot
+          cp -r "$GOROOT_DIR/src" /tmp/goroot/src
+          rm -rf /tmp/goroot/src/cmd
+          cp "$GOROOT_DIR/VERSION" /tmp/goroot/VERSION 2>/dev/null || true
+          cp "$GOROOT_DIR/go.env" /tmp/goroot/go.env 2>/dev/null || true
+          cd /tmp/goroot
+          zip -qr "$GITHUB_WORKSPACE/app/src/main/assets/goroot.zip" .
+          ls -l "$GITHUB_WORKSPACE/app/src/main/assets/goroot.zip"
+
       - name: Build debug apk
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 

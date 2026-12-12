@@ -2,19 +2,18 @@ const vscode = require('vscode');
 
 const SELECTOR = { scheme: 'android' };
 
-let nativePort = 0;
+let nativeConfig = null;
 let nextId = 1;
 let pollStarted = false;
 const pending = new Map();
 
 async function nativeBase() {
-  if (nativePort) {
-    return 'http://127.0.0.1:' + nativePort;
+  if (nativeConfig) {
+    return 'http://127.0.0.1:' + nativeConfig.port;
   }
   const response = await fetch(self.location.origin + '/native/config', { cache: 'no-store' });
-  const config = await response.json();
-  nativePort = config.port;
-  return 'http://127.0.0.1:' + nativePort;
+  nativeConfig = await response.json();
+  return 'http://127.0.0.1:' + nativeConfig.port;
 }
 
 async function sendRaw(message, languageId) {
@@ -120,17 +119,23 @@ async function ensureInitialized(languageId) {
     const promise = new Promise(function (resolve, reject) {
       pending.set(id, { resolve: resolve, reject: reject });
     });
+    const params = {
+      processId: null,
+      rootUri: 'android:/',
+      rootPath: null,
+      workspaceFolders: [{ uri: 'android:/', name: 'workspace' }],
+      capabilities: {}
+    };
+    if (key === 'go' && nativeConfig && nativeConfig.libraryDir) {
+      params.initializationOptions = {
+        alternateTools: { go: nativeConfig.libraryDir + '/libgo.so' }
+      };
+    }
     await sendRaw({
       jsonrpc: '2.0',
       id: id,
       method: 'initialize',
-      params: {
-        processId: null,
-        rootUri: 'android:/',
-        rootPath: null,
-        workspaceFolders: [{ uri: 'android:/', name: 'workspace' }],
-        capabilities: {}
-      }
+      params: params
     }, key);
     const timeout = new Promise(function (resolve, reject) {
       setTimeout(function () {

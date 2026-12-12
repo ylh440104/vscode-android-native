@@ -30,7 +30,12 @@ class ElectronActivity : ComponentActivity() {
             dev.ylh.vscode.model.GitRepo(workspaceRoot).init()
         }
         var nativePort = 0
-        nativeFs = NativeFs(workspaceRoot) { nativePort }
+        nativeFs = NativeFs(
+            workspaceRoot,
+            { nativePort },
+            applicationInfo.nativeLibraryDir,
+            File(filesDir, "goroot").absolutePath
+        )
         val httpServer = NativeHttpServer(workspaceRoot, nativeFs, applicationInfo.nativeLibraryDir)
         httpServer.start()
         nativePort = httpServer.port
@@ -69,7 +74,32 @@ class ElectronActivity : ComponentActivity() {
         webView.loadUrl("https://appassets.androidplatform.net/assets/vscode/index.html")
     }
 
+    private fun installGoRoot() {
+        val target = File(filesDir, "goroot")
+        if (File(target, "src").exists()) {
+            return
+        }
+        runCatching {
+            assets.open("goroot.zip").use { input ->
+                java.util.zip.ZipInputStream(input.buffered()).use { zip ->
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        val file = File(target, entry.name)
+                        if (entry.isDirectory) {
+                            file.mkdirs()
+                        } else {
+                            file.parentFile?.mkdirs()
+                            file.outputStream().use { output -> zip.copyTo(output) }
+                        }
+                        zip.closeEntry()
+                    }
+                }
+            }
+        }
+    }
+
     private fun installToolchains() {
+        installGoRoot()
         val target = File(filesDir, "toolchains")
         target.mkdirs()
         val names = assets.list("toolchains") ?: return

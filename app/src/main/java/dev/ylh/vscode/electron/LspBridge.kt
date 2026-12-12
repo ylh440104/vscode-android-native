@@ -176,6 +176,10 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
         environment["XDG_CONFIG_HOME"] = File(home, "config").absolutePath
         environment["XDG_CACHE_HOME"] = File(home, "cache").absolutePath
         environment["GOCACHE"] = File(home, "gocache").absolutePath
+        val goroot = File(home, "goroot")
+        if (File(goroot, "src").exists()) {
+            environment["GOROOT"] = goroot.absolutePath
+        }
         environment["GOPATH"] = File(home, "gopath").absolutePath
         environment["PATH"] = "/system/bin:/system/xbin:" + home.absolutePath
     }
