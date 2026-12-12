@@ -1,0 +1,5 @@
+{
+  "displayName": "Android LSP Client",
+  "description": "Language server protocol client for the native android language server",
+  "restart.title": "Language: Restart Android LSP"
+}

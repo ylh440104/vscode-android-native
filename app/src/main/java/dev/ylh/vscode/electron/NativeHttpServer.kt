@@ -12,6 +12,8 @@ import java.util.Locale
 
 class NativeHttpServer(private val root: File, private val fs: NativeFs) {
 
+    private val lsp = LspServer(root)
+
     private var serverSocket: ServerSocket? = null
 
     var port: Int = 0
@@ -62,6 +64,7 @@ class NativeHttpServer(private val root: File, private val fs: NativeFs) {
                     path == "/native/config" -> json(JSONObject().put("port", port).put("root", root.absolutePath))
                     path == "/native/fs/write" -> writeFile(params, body)
                     path == "/native/term/exec" -> exec(params)
+                    path == "/native/lsp" -> lspReply(body)
                     else -> delegate(path, uri?.rawQuery)
                 }
                 val header = "HTTP/1.1 " + response.status + " OK\r\n" +
@@ -79,6 +82,11 @@ class NativeHttpServer(private val root: File, private val fs: NativeFs) {
         }.onFailure {
             android.util.Log.w("NativeHttp", it.message ?: "request failed")
         }
+    }
+
+    private fun lspReply(body: ByteArray): Payload {
+        val reply = lsp.handle(String(body, Charsets.UTF_8))
+        return Payload(200, "application/json", (reply ?: "{}").toByteArray())
     }
 
     private fun delegate(path: String, query: String?): Payload {

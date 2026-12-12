@@ -1,0 +1,5 @@
+{
+  "displayName": "安卓 LSP 客户端",
+  "description": "原生安卓语言服务器的 LSP 客户端",
+  "restart.title": "语言：重启安卓 LSP"
+}

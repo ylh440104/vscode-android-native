@@ -50,7 +50,7 @@ product = {
         {
             "scheme": "https",
             "authority": "appassets.androidplatform.net",
-            "path": "/assets/vscode-ext/android-lang"
+            "path": "/assets/vscode-ext/android-lsp"
         },
         {
             "scheme": "https",

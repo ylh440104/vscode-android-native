@@ -1,0 +1,255 @@
+const vscode = require('vscode');
+
+const SELECTOR = { scheme: 'android' };
+
+let nativePort = 0;
+let nextId = 1;
+
+async function nativeBase() {
+  if (nativePort) {
+    return 'http://127.0.0.1:' + nativePort;
+  }
+  const response = await fetch(self.location.origin + '/native/config', { cache: 'no-store' });
+  const config = await response.json();
+  nativePort = config.port;
+  return 'http://127.0.0.1:' + nativePort;
+}
+
+async function post(message) {
+  const base = await nativeBase();
+  const response = await fetch(base + '/native/lsp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+    body: JSON.stringify(message)
+  });
+  const text = await response.text();
+  return text ? JSON.parse(text) : {};
+}
+
+async function request(method, params) {
+  const id = nextId++;
+  const data = await post({ jsonrpc: '2.0', id: id, method: method, params: params || {} });
+  if (data && data.error) {
+    throw new Error(data.error.message || 'lsp error');
+  }
+  return data ? data.result : undefined;
+}
+
+function notify(method, params) {
+  post({ jsonrpc: '2.0', method: method, params: params || {} }).catch(function () {});
+}
+
+function toRange(range) {
+  return new vscode.Range(
+    range.start.line,
+    range.start.character,
+    range.end.line,
+    range.end.character
+  );
+}
+
+function toLocation(item) {
+  return new vscode.Location(vscode.Uri.parse(item.uri), toRange(item.range));
+}
+
+function activate(context) {
+  const diagnostics = vscode.languages.createDiagnosticCollection('android-lsp');
+  const timers = new Map();
+  let initialized = false;
+
+  async function initialize() {
+    const result = await request('initialize', {
+      processId: null,
+      rootUri: 'android:/',
+      capabilities: {}
+    });
+    initialized = true;
+    notify('initialized', {});
+    console.log('[android-lsp] initialized with ' + (result && result.serverInfo ? result.serverInfo.name : 'server'));
+  }
+
+  initialize().catch(function (error) {
+    console.log('[android-lsp] initialize failed ' + error);
+  });
+
+  function refreshDiagnostics(document) {
+    if (document.uri.scheme !== 'android') {
+      return;
+    }
+    const key = document.uri.toString();
+    if (timers.has(key)) {
+      clearTimeout(timers.get(key));
+    }
+    timers.set(key, setTimeout(async function () {
+      timers.delete(key);
+      try {
+        const report = await request('textDocument/diagnostic', { textDocument: { uri: key } });
+        const items = (report && report.items) || [];
+        diagnostics.set(document.uri, items.map(function (item) {
+          const severity = item.severity === 1 ? vscode.DiagnosticSeverity.Error : vscode.DiagnosticSeverity.Warning;
+          const diagnostic = new vscode.Diagnostic(toRange(item.range), item.message, severity);
+          diagnostic.source = 'android-lsp';
+          return diagnostic;
+        }));
+      } catch (error) {
+        console.log('[android-lsp] diagnostics failed ' + error);
+      }
+    }, 350));
+  }
+
+  function syncDocument(document) {
+    notify('textDocument/didOpen', {
+      textDocument: {
+        uri: document.uri.toString(),
+        languageId: document.languageId,
+        version: document.version,
+        text: document.getText()
+      }
+    });
+    refreshDiagnostics(document);
+  }
+
+  context.subscriptions.push(vscode.workspace.onDidOpenTextDocument(function (document) {
+    if (document.uri.scheme === 'android') {
+      syncDocument(document);
+    }
+  }));
+  context.subscriptions.push(vscode.workspace.onDidChangeTextDocument(function (event) {
+    if (event.document.uri.scheme !== 'android') {
+      return;
+    }
+    notify('textDocument/didChange', {
+      textDocument: { uri: event.document.uri.toString(), version: event.document.version },
+      contentChanges: [{ text: event.document.getText() }]
+    });
+    refreshDiagnostics(event.document);
+  }));
+  context.subscriptions.push(vscode.workspace.onDidCloseTextDocument(function (document) {
+    if (document.uri.scheme !== 'android') {
+      return;
+    }
+    notify('textDocument/didClose', { textDocument: { uri: document.uri.toString() } });
+    diagnostics.delete(document.uri);
+  }));
+
+  context.subscriptions.push(vscode.languages.registerCompletionItemProvider(SELECTOR, {
+    provideCompletionItems: async function (document, position) {
+      const result = await request('textDocument/completion', {
+        textDocument: { uri: document.uri.toString() },
+        position: { line: position.line, character: position.character }
+      });
+      return ((result && result.items) || []).map(function (item) {
+        const completion = new vscode.CompletionItem(item.label, Math.max(0, (item.kind || 1) - 1));
+        completion.detail = item.detail;
+        completion.insertText = item.insertText || item.label;
+        return completion;
+      });
+    }
+  }, '.', ':', '('));
+
+  context.subscriptions.push(vscode.languages.registerHoverProvider(SELECTOR, {
+    provideHover: async function (document, position) {
+      const result = await request('textDocument/hover', {
+        textDocument: { uri: document.uri.toString() },
+        position: { line: position.line, character: position.character }
+      });
+      if (!result || !result.contents || !result.contents.value) {
+        return null;
+      }
+      return new vscode.Hover(new vscode.MarkdownString(result.contents.value));
+    }
+  }));
+
+  context.subscriptions.push(vscode.languages.registerDocumentSymbolProvider(SELECTOR, {
+    provideDocumentSymbols: async function (document) {
+      const items = await request('textDocument/documentSymbol', {
+        textDocument: { uri: document.uri.toString() }
+      });
+      return (items || []).map(function (item) {
+        const range = toRange(item.range);
+        return new vscode.DocumentSymbol(
+          item.name,
+          '',
+          Math.max(0, (item.kind || 1) - 1),
+          range,
+          toRange(item.selectionRange || item.range)
+        );
+      });
+    }
+  }));
+
+  context.subscriptions.push(vscode.languages.registerDefinitionProvider(SELECTOR, {
+    provideDefinition: async function (document, position) {
+      const items = await request('textDocument/definition', {
+        textDocument: { uri: document.uri.toString() },
+        position: { line: position.line, character: position.character }
+      });
+      return (items || []).map(toLocation);
+    }
+  }));
+
+  context.subscriptions.push(vscode.languages.registerReferenceProvider(SELECTOR, {
+    provideReferences: async function (document, position) {
+      const items = await request('textDocument/references', {
+        textDocument: { uri: document.uri.toString() },
+        position: { line: position.line, character: position.character },
+        context: { includeDeclaration: true }
+      });
+      return (items || []).map(toLocation);
+    }
+  }));
+
+  context.subscriptions.push(vscode.languages.registerRenameProvider(SELECTOR, {
+    provideRenameEdits: async function (document, position, newName) {
+      const result = await request('textDocument/rename', {
+        textDocument: { uri: document.uri.toString() },
+        position: { line: position.line, character: position.character },
+        newName: newName
+      });
+      const edit = new vscode.WorkspaceEdit();
+      if (!result || !result.changes) {
+        return edit;
+      }
+      for (const uri of Object.keys(result.changes)) {
+        for (const change of result.changes[uri]) {
+          edit.replace(vscode.Uri.parse(uri), toRange(change.range), change.newText);
+        }
+      }
+      return edit;
+    }
+  }));
+
+  context.subscriptions.push(vscode.languages.registerDocumentFormattingEditProvider(SELECTOR, {
+    provideDocumentFormattingEdits: async function () {
+      return [];
+    }
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidLsp.restart', async function () {
+    diagnostics.clear();
+    try {
+      await request('shutdown', {});
+      notify('exit', {});
+    } catch (error) {
+      console.log('[android-lsp] restart ' + error);
+    }
+    initialized = false;
+    await initialize();
+    vscode.workspace.textDocuments.forEach(function (document) {
+      if (document.uri.scheme === 'android') {
+        syncDocument(document);
+      }
+    });
+    vscode.window.showInformationMessage('Android LSP restarted');
+  }));
+
+  vscode.workspace.textDocuments.forEach(function (document) {
+    if (document.uri.scheme === 'android') {
+      syncDocument(document);
+    }
+  });
+}
+
+function deactivate() {}
+
+module.exports = { activate: activate, deactivate: deactivate };
