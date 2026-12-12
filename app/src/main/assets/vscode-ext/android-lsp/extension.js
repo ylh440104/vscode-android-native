@@ -91,6 +91,12 @@ function startPolling(collection) {
           }
         } else if (message.method === 'textDocument/publishDiagnostics') {
           applyPublishedDiagnostics(collection, message.params || {});
+        } else if (message.method === 'window/showMessage') {
+          const text = message.params && message.params.message ? message.params.message : '';
+          console.log('[android-lsp] showMessage: ' + String(text).slice(0, 300));
+        } else if (message.method === 'window/logMessage') {
+          const text = message.params && message.params.message ? message.params.message : '';
+          console.log('[android-lsp] logMessage: ' + String(text).slice(0, 300));
         } else if (message.method) {
           console.log('[android-lsp] notification ' + message.method);
         }
