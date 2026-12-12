@@ -36,7 +36,12 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
 
         init {
             Thread({ readFrames(BufferedInputStream(process.inputStream)) { queue.add(it) } }, "lsp-stdout").start()
-            Thread({ runCatching { process.errorStream.bufferedReader().use { it.readText() } } }, "lsp-stderr").start()
+            Thread({
+                val text = runCatching { process.errorStream.bufferedReader().use { it.readText() } }.getOrDefault("")
+                android.util.Log.i("LspBridge", "stderr: " + text.take(800))
+                val code = runCatching { process.waitFor() }.getOrDefault(-1)
+                android.util.Log.i("LspBridge", "process exited with " + code)
+            }, "lsp-stderr").start()
         }
 
         override fun send(message: String) {
@@ -109,12 +114,14 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
         }
         val file = File(libraryDir, name)
         if (!file.exists() || !file.canExecute()) {
+            android.util.Log.i("LspBridge", "no executable " + file.absolutePath)
             return null
         }
         return file
     }
 
     private fun startProcess(executable: File): Session? {
+        android.util.Log.i("LspBridge", "starting " + executable.absolutePath)
         return runCatching {
             val process = ProcessBuilder(executable.absolutePath, "--stdio")
                 .directory(root)
