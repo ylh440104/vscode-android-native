@@ -4,6 +4,8 @@ import java.io.BufferedInputStream
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.ServerSocket
+import java.net.Socket
 import java.util.concurrent.ConcurrentLinkedQueue
 
 class LspBridge(private val root: File, private val libraryDir: String = "") {
@@ -62,6 +64,38 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
         }
 
         override fun alive(): Boolean = process.isAlive
+    }
+
+    private inner class TcpSession(private val process: Process, private val socket: Socket) : Session {
+        private val input: OutputStream = socket.getOutputStream()
+        private val lock = Any()
+        private val workspacePrefix = "file://" + root.canonicalPath + "/"
+
+        init {
+            Thread({
+                readFrames(BufferedInputStream(socket.getInputStream())) { message ->
+                    queue.add(message.replace(workspacePrefix, "android:/"))
+                }
+            }, "lsp-tcp").start()
+            Thread({
+                val text = runCatching { process.errorStream.bufferedReader().use { it.readText() } }.getOrDefault("")
+                android.util.Log.i("LspBridge", "tcp stderr: " + text.take(800))
+            }, "lsp-tcp-err").start()
+        }
+
+        override fun send(message: String) {
+            val translated = message.replace("android:/", workspacePrefix)
+            synchronized(lock) {
+                runCatching {
+                    val bytes = translated.toByteArray(Charsets.UTF_8)
+                    input.write(("Content-Length: " + bytes.size + "\r\n\r\n").toByteArray())
+                    input.write(bytes)
+                    input.flush()
+                }
+            }
+        }
+
+        override fun alive(): Boolean = process.isAlive && !socket.isClosed
     }
 
     fun send(language: String, message: String) {
@@ -126,14 +160,37 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
         return file
     }
 
+    private fun startTcpProcess(executable: File, arguments: List<String>): Session? {
+        return runCatching {
+            val port = ServerSocket(0).use { it.localPort }
+            val command = ArrayList<String>()
+            command.add(executable.absolutePath)
+            command.addAll(arguments)
+            command.add("-listen=127.0.0.1:" + port)
+            val process = ProcessBuilder(command)
+                .directory(root)
+                .redirectErrorStream(false)
+                .start()
+            var socket: Socket? = null
+            for (attempt in 0 until 40) {
+                socket = runCatching { Socket("127.0.0.1", port) }.getOrNull()
+                if (socket != null) {
+                    break
+                }
+                Thread.sleep(100)
+            }
+            val connected = socket ?: return null
+            TcpSession(process, connected)
+        }.getOrNull()
+    }
+
     private fun startProcess(executable: File): Session? {
         android.util.Log.i("LspBridge", "starting " + executable.absolutePath)
+        if (executable.name == "libgopls.so") {
+            return startTcpProcess(executable, listOf("serve"))
+        }
         return runCatching {
-            val arguments = when (executable.name) {
-                "libgopls.so" -> listOf("serve")
-                "libclangd.so" -> listOf("--stdio")
-                else -> emptyList()
-            }
+            val arguments = if (executable.name == "libclangd.so") listOf("--stdio") else emptyList()
             val command = ArrayList<String>()
             command.add(executable.absolutePath)
             command.addAll(arguments)
