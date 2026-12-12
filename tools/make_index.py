@@ -11,6 +11,17 @@ product = {
     "version": "1.91.1",
     "commit": "f1e16e1e6214d7c44d078b1f0607b2388f29d729",
     "quality": "stable",
+    "enableTelemetry": False,
+    "configurationDefaults": {
+        "workbench.colorTheme": "Default Dark Modern",
+        "telemetry.telemetryLevel": "off",
+        "update.mode": "none",
+        "extensions.autoUpdate": False,
+        "extensions.autoCheckUpdates": False,
+        "workbench.startupEditor": "welcomePage",
+        "workbench.tips.enabled": False,
+        "workbench.welcomePage.walkthroughs.openOnInstall": False
+    },
     "extensionsGallery": {
         "serviceUrl": "https://open-vsx.org/vscode/gallery",
         "itemUrl": "https://open-vsx.org/vscode/item",

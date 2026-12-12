@@ -96,9 +96,12 @@ function activate(context) {
     console.log('[android-fs] workspace folders: ' + (folders ? folders.length : 0));
     if (!folders || folders.length === 0) {
       vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.parse('android:/'), { forceNewWindow: false });
-    } else {
-      vscode.commands.executeCommand('workbench.files.action.refreshFilesExplorer');
+      return;
     }
+    provider.emitter.fire([{ type: vscode.FileChangeType.Changed, uri: vscode.Uri.parse('android:/') }]);
+    setTimeout(function () {
+      provider.emitter.fire([{ type: vscode.FileChangeType.Changed, uri: vscode.Uri.parse('android:/') }]);
+    }, 1500);
   }, 1200);
 }
 
