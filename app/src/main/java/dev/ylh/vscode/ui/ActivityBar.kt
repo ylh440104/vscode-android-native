@@ -71,8 +71,14 @@ fun ActivityBar(state: AppState) {
         ActivityButton(
             icon = Icons.Filled.Settings,
             label = "Settings",
-            active = false,
-            onClick = { state.statusMessage = "Settings are not available yet" }
+            active = state.settingsVisible,
+            onClick = {
+                if (state.settingsVisible) {
+                    state.settingsVisible = false
+                } else {
+                    state.openSettings()
+                }
+            }
         )
     }
 }

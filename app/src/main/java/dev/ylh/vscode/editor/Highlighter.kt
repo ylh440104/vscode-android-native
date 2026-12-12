@@ -420,6 +420,10 @@ object Highlighter {
                 while (j < n && (src[j].isLetterOrDigit() || src[j] == '-' || src[j] == '_')) {
                     j++
                 }
+                if (j == i) {
+                    i++
+                    continue
+                }
                 var k = j
                 while (k < n && src[k] == ' ') {
                     k++

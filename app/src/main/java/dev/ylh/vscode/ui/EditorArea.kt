@@ -294,26 +294,21 @@ private fun CodeEditor(state: AppState, doc: OpenDocument, modifier: Modifier) {
 @Composable
 private fun Minimap(lines: List<String>, modifier: Modifier) {
     Canvas(modifier = modifier.background(Color(0xFF1E1E1E))) {
-        val total = lines.size.coerceAtLeast(1)
-        val lineHeight = size.height / total
-        val step = if (total > 600) 3 else if (total > 300) 2 else 1
-        var index = 0
-        while (index < total) {
-            val length = lines[index].length.coerceAtMost(120)
-            if (length > 0) {
-                drawRect(
-                    color = Color(0x66555555),
-                    topLeft = Offset(6f, index * lineHeight),
-                    size = Size(length * 0.55f, (lineHeight * 0.6f).coerceAtLeast(1f))
-                )
+        val barHeight = 2.dp.toPx()
+        val gap = 1.dp.toPx()
+        val slot = barHeight + gap
+        val count = lines.size.coerceAtMost((size.height / slot).toInt().coerceAtLeast(1))
+        for (index in 0 until count) {
+            val length = lines[index].length.coerceAtMost(90)
+            if (length == 0) {
+                continue
             }
-            index += step
+            drawRect(
+                color = Color(0x335F5F5F),
+                topLeft = Offset(6.dp.toPx(), index * slot),
+                size = Size(length * 0.45f, barHeight)
+            )
         }
-        drawRect(
-            color = Color(0x1AFFFFFF),
-            topLeft = Offset.Zero,
-            size = Size(size.width, size.height * 0.35f)
-        )
     }
 }
 

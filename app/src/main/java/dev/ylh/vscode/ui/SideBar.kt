@@ -63,7 +63,9 @@ import dev.ylh.vscode.model.MarketplaceExtension
 import dev.ylh.vscode.model.TreeRow
 import dev.ylh.vscode.theme.VsColors
 import dev.ylh.vscode.theme.VsDimens
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
@@ -341,11 +343,16 @@ private fun SourceControlPane(state: AppState) {
     val repository = state.git
     val isRepository = repository.isRepository()
     val branch = repository.branch()
-    val changes = remember(revision, isRepository) {
-        if (isRepository) repository.status() else emptyList()
-    }
-    val commits = remember(revision, isRepository) {
-        if (isRepository) repository.log(12) else emptyList()
+    var changes by remember { mutableStateOf<List<GitChange>>(emptyList()) }
+    var commits by remember { mutableStateOf<List<GitCommit>>(emptyList()) }
+    LaunchedEffect(revision, isRepository) {
+        val loaded = withContext(Dispatchers.IO) {
+            val loadedChanges = if (isRepository) repository.status() else emptyList()
+            val loadedCommits = if (isRepository) repository.log(12) else emptyList()
+            Pair(loadedChanges, loadedCommits)
+        }
+        changes = loaded.first
+        commits = loaded.second
     }
     Column(modifier = Modifier.fillMaxSize()) {
         SectionHeader(
