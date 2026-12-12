@@ -98,7 +98,7 @@ private fun paletteCommands(state: AppState): List<PaletteCommand> {
         PaletteCommand("Show Output", "Ctrl+Shift+U", Icons.Filled.Warning) { state.showPanel(PanelTab.OUTPUT) },
         PaletteCommand("Show Terminal", "Ctrl+`", Icons.Filled.Description) { state.showPanel(PanelTab.TERMINAL) },
         PaletteCommand("Toggle Word Wrap", "Alt+Z", Icons.Filled.Description) {
-            state.settings.setWordWrap(!state.settings.wordWrap)
+            state.settings.updateWordWrap(!state.settings.wordWrap)
         },
         PaletteCommand("Preferences: Open Settings", "Ctrl+,", Icons.Filled.Settings) { state.openSettings() },
         PaletteCommand("Developer: Reload Window", "", Icons.Filled.Refresh) {

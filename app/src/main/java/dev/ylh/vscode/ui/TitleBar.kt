@@ -120,7 +120,7 @@ private fun MenuContent(state: AppState, index: Int, close: () -> Unit) {
                 close()
             }
             MenuItem("Auto Save", if (state.settings.autoSave) "On" else "Off") {
-                state.settings.setAutoSave(!state.settings.autoSave)
+                state.settings.updateAutoSave(!state.settings.autoSave)
                 close()
             }
             MenuDivider()
@@ -214,11 +214,11 @@ private fun MenuContent(state: AppState, index: Int, close: () -> Unit) {
                 close()
             }
             MenuItem("Toggle Word Wrap", "Alt+Z") {
-                state.settings.setWordWrap(!state.settings.wordWrap)
+                state.settings.updateWordWrap(!state.settings.wordWrap)
                 close()
             }
             MenuItem("Toggle Minimap", "") {
-                state.settings.setMinimap(!state.settings.minimap)
+                state.settings.updateMinimap(!state.settings.minimap)
                 close()
             }
             MenuDivider()

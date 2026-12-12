@@ -31,42 +31,42 @@ class AppSettings(private val preferences: SharedPreferences) {
     var breadcrumbs by mutableStateOf(preferences.getBoolean("breadcrumbs", true))
         private set
 
-    fun setFontSize(value: Int) {
+    fun updateFontSize(value: Int) {
         fontSize = value.coerceIn(9, 24)
         persistence()
     }
 
-    fun setTabSize(value: Int) {
+    fun updateTabSize(value: Int) {
         tabSize = value
         persistence()
     }
 
-    fun setWordWrap(value: Boolean) {
+    fun updateWordWrap(value: Boolean) {
         wordWrap = value
         persistence()
     }
 
-    fun setMinimap(value: Boolean) {
+    fun updateMinimap(value: Boolean) {
         minimap = value
         persistence()
     }
 
-    fun setLineNumbers(value: Boolean) {
+    fun updateLineNumbers(value: Boolean) {
         lineNumbers = value
         persistence()
     }
 
-    fun setAutoSave(value: Boolean) {
+    fun updateAutoSave(value: Boolean) {
         autoSave = value
         persistence()
     }
 
-    fun setBracketPairColorization(value: Boolean) {
+    fun updateBracketPairColorization(value: Boolean) {
         bracketPairColorization = value
         persistence()
     }
 
-    fun setBreadcrumbs(value: Boolean) {
+    fun updateBreadcrumbs(value: Boolean) {
         breadcrumbs = value
         persistence()
     }

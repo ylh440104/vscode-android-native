@@ -65,44 +65,44 @@ fun SettingsPane(state: AppState, modifier: Modifier) {
                 value = settings.fontSize.toFloat(),
                 range = 9f..24f,
                 steps = 14
-            ) { settings.setFontSize(it.toInt()) }
+            ) { settings.updateFontSize(it.toInt()) }
             SettingsChoiceRow(
                 title = "Tab Size",
                 description = "The number of spaces a tab is equal to.",
                 options = listOf(2, 4, 8),
                 selected = settings.tabSize
-            ) { settings.setTabSize(it) }
+            ) { settings.updateTabSize(it) }
             SettingsSwitchRow(
                 title = "Word Wrap",
                 description = "Controls how lines should wrap.",
                 checked = settings.wordWrap
-            ) { settings.setWordWrap(it) }
+            ) { settings.updateWordWrap(it) }
             SettingsSwitchRow(
                 title = "Line Numbers",
                 description = "Controls the display of line numbers.",
                 checked = settings.lineNumbers
-            ) { settings.setLineNumbers(it) }
+            ) { settings.updateLineNumbers(it) }
             SettingsSwitchRow(
                 title = "Minimap",
                 description = "Controls whether the editor shows a minimap.",
                 checked = settings.minimap
-            ) { settings.setMinimap(it) }
+            ) { settings.updateMinimap(it) }
             SettingsSwitchRow(
                 title = "Bracket Pair Colorization",
                 description = "Controls whether bracket pair colorization is enabled.",
                 checked = settings.bracketPairColorization
-            ) { settings.setBracketPairColorization(it) }
+            ) { settings.updateBracketPairColorization(it) }
             SettingsSection("Workbench")
             SettingsSwitchRow(
                 title = "Breadcrumbs",
                 description = "Controls whether breadcrumbs are shown below the tabs.",
                 checked = settings.breadcrumbs
-            ) { settings.setBreadcrumbs(it) }
+            ) { settings.updateBreadcrumbs(it) }
             SettingsSwitchRow(
                 title = "Auto Save",
                 description = "Controls whether files are saved automatically.",
                 checked = settings.autoSave
-            ) { settings.setAutoSave(it) }
+            ) { settings.updateAutoSave(it) }
             SettingsSection("About")
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
