@@ -68,9 +68,12 @@ jobs:
           go install golang.org/x/tools/gopls@v0.19.0
           echo "exit=$?"
           ls -l "$HOME/go/bin" || true
+          ls -l "$HOME/go/bin/android_arm64" || true
           mkdir -p app/src/main/assets/toolchains
-          if [ -f "$HOME/go/bin/gopls" ]; then
-            cp "$HOME/go/bin/gopls" app/src/main/assets/toolchains/gopls
+          BIN="$HOME/go/bin/android_arm64/gopls"
+          if [ ! -f "$BIN" ]; then BIN="$HOME/go/bin/gopls"; fi
+          if [ -f "$BIN" ]; then
+            cp "$BIN" app/src/main/assets/toolchains/gopls
             chmod 644 app/src/main/assets/toolchains/gopls
             ls -l app/src/main/assets/toolchains/gopls
             file app/src/main/assets/toolchains/gopls || true
