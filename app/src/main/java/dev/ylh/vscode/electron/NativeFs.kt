@@ -12,6 +12,8 @@ import java.util.Base64
 
 class NativeFs(private val root: File, private val portProvider: () -> Int = { 0 }) {
 
+    private val languageService = LanguageService(root)
+
     init {
         if (!root.exists()) {
             root.mkdirs()
@@ -35,6 +37,10 @@ class NativeFs(private val root: File, private val portProvider: () -> Int = { 0
                 "/native/git/status" -> gitStatus()
                 "/native/git/log" -> gitLog(params)
                 "/native/git/init" -> gitInit()
+                "/native/lang/complete" -> text(languageService.complete(params["path"] ?: "/", (params["line"] ?: "0").toIntOrNull() ?: 0, (params["column"] ?: "0").toIntOrNull() ?: 0))
+                "/native/lang/hover" -> text(languageService.hover(params["path"] ?: "/", (params["line"] ?: "0").toIntOrNull() ?: 0, (params["column"] ?: "0").toIntOrNull() ?: 0))
+                "/native/lang/symbols" -> text(languageService.symbols(params["path"] ?: "/"))
+                "/native/lang/diagnostics" -> text(languageService.diagnostics(params["path"] ?: "/"))
                 else -> json(JSONObject().put("error", "unknown endpoint"))
             }
         }
@@ -184,6 +190,10 @@ class NativeFs(private val root: File, private val portProvider: () -> Int = { 0
             result[URLDecoder.decode(key, "UTF-8")] = URLDecoder.decode(value, "UTF-8")
         }
         return result
+    }
+
+    private fun text(body: String): WebResourceResponse {
+        return response(200, "OK", "application/json", ByteArrayInputStream(body.toByteArray()))
     }
 
     private fun json(body: JSONObject): WebResourceResponse {

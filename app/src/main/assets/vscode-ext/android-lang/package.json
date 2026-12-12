@@ -1,0 +1,23 @@
+{
+  "name": "android-lang",
+  "displayName": "Android Language Services",
+  "description": "Native language services for the android runtime",
+  "publisher": "local",
+  "version": "1.0.0",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "activationEvents": [
+    "*"
+  ],
+  "main": "./extension.js",
+  "browser": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "androidLang.refresh",
+        "title": "Language: Refresh Native Diagnostics"
+      }
+    ]
+  }
+}

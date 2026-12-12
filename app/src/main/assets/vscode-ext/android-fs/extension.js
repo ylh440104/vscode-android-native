@@ -116,6 +116,9 @@ function activate(context) {
       }).catch(function (error) {
         console.log('[android-fs] open failed: ' + error);
       });
+      setTimeout(function () {
+        vscode.commands.executeCommand('vscode.open', vscode.Uri.parse('android:/src/main.kt')).then(null, function () {});
+      }, 800);
     }, 1500);
   }, 1200);
 }

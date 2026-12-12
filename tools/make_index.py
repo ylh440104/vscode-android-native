@@ -46,6 +46,11 @@ product = {
             "scheme": "https",
             "authority": "appassets.androidplatform.net",
             "path": "/assets/vscode-ext/android-git"
+        },
+        {
+            "scheme": "https",
+            "authority": "appassets.androidplatform.net",
+            "path": "/assets/vscode-ext/android-lang"
         }
     ]
 }
