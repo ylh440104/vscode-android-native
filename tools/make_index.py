@@ -114,14 +114,20 @@ const baseUrl = new URL('.', window.location.href).toString();
 Object.keys(self.webPackagePaths).forEach(function (key) {
   self.webPackagePaths[key] = baseUrl + "node_modules/" + key + "/" + self.webPackagePaths[key];
 });
-const nlsConfig = {};
-const locale = localStorage.getItem('vscode.nls.locale') || navigator.language.toLowerCase();
-if (!locale.startsWith('en')) {
-  nlsConfig['vs/nls'] = { availableLanguages: { '*': locale } };
-}
-require.config({ baseUrl: new URL('out', baseUrl).toString(), recordStats: true, paths: self.webPackagePaths, ...nlsConfig });
+require.config({ baseUrl: new URL('out', baseUrl).toString(), recordStats: true, paths: self.webPackagePaths });
 </script>
-<script src="out/vs/workbench/workbench.web.main.nls.js"></script>
+<script>
+(function () {
+  var locale = localStorage.getItem('vscode.nls.locale') || 'en';
+  var file = 'out/vs/workbench/workbench.web.main.nls.js';
+  if (locale === 'zh-cn') {
+    file = 'out/vs/workbench/workbench.web.main.nls.zh-cn.js';
+  } else if (locale === 'zh-tw') {
+    file = 'out/vs/workbench/workbench.web.main.nls.zh-tw.js';
+  }
+  document.write('<script src="' + file + '"><\/script>');
+})();
+</script>
 <script src="out/vs/workbench/workbench.web.main.js"></script>
 <script src="out/vs/code/browser/workbench/workbench.js"></script>
 </html>
