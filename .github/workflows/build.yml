@@ -44,6 +44,8 @@ jobs:
           mkdir -p app/src/main/assets/vscode-ext/lang-zh-hans app/src/main/assets/vscode-ext/lang-zh-hant
           cp -r /tmp/zhx/extension/. app/src/main/assets/vscode-ext/lang-zh-hans/
           cp -r /tmp/zht/extension/. app/src/main/assets/vscode-ext/lang-zh-hant/
+          printf '{}\n' > app/src/main/assets/vscode-ext/lang-zh-hans/package.nls.json
+          printf '{}\n' > app/src/main/assets/vscode-ext/lang-zh-hant/package.nls.json
           python3 tools/make_index.py
           du -sh app/src/main/assets/vscode
 
