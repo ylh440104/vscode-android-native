@@ -97,6 +97,11 @@ jobs:
           go build -o "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libgo.so" cmd/go
           echo "exit=$?"
           ls -l "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libgo.so" || true
+          mkdir -p /tmp/goroot/pkg/tool/android_arm64
+          for tool in compile asm link pack cgo addr2line buildid nm objdump cover vet fix; do
+            go build -o "/tmp/goroot/pkg/tool/android_arm64/$tool" "cmd/$tool" 2>/tmp/tool_err.txt || { echo "skip $tool"; tail -3 /tmp/tool_err.txt; }
+          done
+          ls -l /tmp/goroot/pkg/tool/android_arm64 || true
           rm -rf /tmp/goroot
           mkdir -p /tmp/goroot
           cp -rL "$GOROOT_DIR/src" /tmp/goroot/src
