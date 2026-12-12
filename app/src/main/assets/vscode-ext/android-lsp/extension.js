@@ -71,7 +71,10 @@ function startPolling(collection) {
             entry.resolve(message.result);
           }
         } else if (message.method === 'textDocument/publishDiagnostics') {
+          console.log('[android-lsp] diagnostics pushed for ' + (message.params ? message.params.uri : ''));
           applyPublishedDiagnostics(collection, message.params || {});
+        } else if (message.method) {
+          console.log('[android-lsp] notification ' + message.method);
         }
       }
     } catch (error) {
@@ -97,7 +100,13 @@ async function ensureInitialized(languageId) {
       jsonrpc: '2.0',
       id: id,
       method: 'initialize',
-      params: { processId: null, rootUri: 'android:/', capabilities: {} }
+      params: {
+        processId: null,
+        rootUri: 'android:/',
+        rootPath: null,
+        workspaceFolders: [{ uri: 'android:/', name: 'workspace' }],
+        capabilities: {}
+      }
     }, key);
     const timeout = new Promise(function (resolve, reject) {
       setTimeout(function () {
@@ -152,8 +161,13 @@ function activate(context) {
     console.log('[android-lsp] initialize failed ' + error);
   });
 
+  const pullDiagnosticLanguages = ['markdown', 'plaintext', 'kotlin', 'java', 'javascript', 'typescript', 'python', 'json', 'css', 'html', 'xml', 'shell', 'c', 'cpp', ''];
+
   function refreshDiagnostics(document) {
     if (document.uri.scheme !== 'android') {
+      return;
+    }
+    if (pullDiagnosticLanguages.indexOf(document.languageId) < 0) {
       return;
     }
     const key = document.uri.toString();
