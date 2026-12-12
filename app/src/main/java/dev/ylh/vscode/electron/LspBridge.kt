@@ -123,7 +123,15 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
     private fun startProcess(executable: File): Session? {
         android.util.Log.i("LspBridge", "starting " + executable.absolutePath)
         return runCatching {
-            val process = ProcessBuilder(executable.absolutePath, "--stdio")
+            val arguments = when (executable.name) {
+                "libgopls.so" -> listOf("serve")
+                "libclangd.so" -> listOf("--stdio")
+                else -> emptyList()
+            }
+            val command = ArrayList<String>()
+            command.add(executable.absolutePath)
+            command.addAll(arguments)
+            val process = ProcessBuilder(command)
                 .directory(root)
                 .redirectErrorStream(false)
                 .start()
