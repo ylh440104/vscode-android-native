@@ -23,7 +23,9 @@ class ElectronActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WebView.setWebContentsDebuggingEnabled(true)
-        nativeFs = NativeFs(File(filesDir, "workspace"))
+        val workspaceRoot = File(filesDir, "workspace")
+        dev.ylh.vscode.model.Workspace(workspaceRoot).ensureSeed()
+        nativeFs = NativeFs(workspaceRoot)
         webView = WebView(this)
         webView.setBackgroundColor(0xFF1E1E1E.toInt())
         webView.settings.apply {
