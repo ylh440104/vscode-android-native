@@ -102,8 +102,7 @@ class ElectronActivity : ComponentActivity() {
         val target = File(filesDir, "goroot/bin")
         target.mkdirs()
         val go = File(target, "go")
-        if (go.exists() && go.length() > 0L) {
-            go.setExecutable(true)
+        if (go.exists()) {
             return
         }
         runCatching {
@@ -111,10 +110,14 @@ class ElectronActivity : ComponentActivity() {
             if (!source.exists()) {
                 return
             }
-            source.inputStream().use { input ->
-                go.outputStream().use { output -> input.copyTo(output) }
+            try {
+                java.nio.file.Files.createSymbolicLink(go.toPath(), source.toPath())
+            } catch (error: Exception) {
+                source.inputStream().use { input ->
+                    go.outputStream().use { output -> input.copyTo(output) }
+                }
+                go.setExecutable(true)
             }
-            go.setExecutable(true)
         }
     }
 
