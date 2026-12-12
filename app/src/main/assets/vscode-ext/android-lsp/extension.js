@@ -428,6 +428,23 @@ function activate(context) {
       syncDocument(document);
     }
   });
+
+  setTimeout(async function () {
+    const target = vscode.workspace.textDocuments.find(function (document) {
+      return document.uri.scheme === 'android' && document.languageId === 'go';
+    });
+    if (!target) {
+      return;
+    }
+    try {
+      const symbols = await request('textDocument/documentSymbol', {
+        textDocument: { uri: target.uri.toString() }
+      }, 'go');
+      console.log('[android-lsp] gopls symbols: ' + (symbols ? symbols.length : 0));
+    } catch (error) {
+      console.log('[android-lsp] gopls symbol check failed: ' + error);
+    }
+  }, 20000);
 }
 
 function deactivate() {}
