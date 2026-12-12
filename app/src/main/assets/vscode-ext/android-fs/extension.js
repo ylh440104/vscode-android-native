@@ -1,0 +1,97 @@
+const vscode = require('vscode');
+
+function toBase64(bytes) {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let index = 0; index < bytes.length; index += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(index, index + chunk));
+  }
+  return btoa(binary);
+}
+
+async function request(action, params) {
+  const search = new URLSearchParams(params || {}).toString();
+  const response = await fetch('/native/fs/' + action + '?' + search, { cache: 'no-store' });
+  if (!response.ok) {
+    throw vscode.FileSystemError.FileNotFound(search);
+  }
+  const text = await response.text();
+  return text ? JSON.parse(text) : {};
+}
+
+class AndroidFileSystemProvider {
+  constructor() {
+    this.emitter = new vscode.EventEmitter();
+    this.onDidChangeFile = this.emitter.event;
+  }
+
+  watch() {
+    return new vscode.Disposable(function () {});
+  }
+
+  async stat(uri) {
+    const info = await request('stat', { path: uri.path });
+    if (!info.exists) {
+      throw vscode.FileSystemError.FileNotFound(uri);
+    }
+    return {
+      type: info.isDirectory ? vscode.FileType.Directory : vscode.FileType.File,
+      ctime: info.ctime || 0,
+      mtime: info.mtime || 0,
+      size: info.size || 0
+    };
+  }
+
+  async readDirectory(uri) {
+    const result = await request('list', { path: uri.path });
+    const entries = result.entries || [];
+    return entries.map(function (entry) {
+      return [entry.name, entry.isDirectory ? vscode.FileType.Directory : vscode.FileType.File];
+    });
+  }
+
+  async readFile(uri) {
+    const response = await fetch('/native/fs/read?path=' + encodeURIComponent(uri.path), { cache: 'no-store' });
+    if (!response.ok) {
+      throw vscode.FileSystemError.FileNotFound(uri);
+    }
+    const buffer = await response.arrayBuffer();
+    this.emitter.fire([{ type: vscode.FileChangeType.Changed, uri: uri }]);
+    return new Uint8Array(buffer);
+  }
+
+  async writeFile(uri, content) {
+    await request('write', { path: uri.path, data: toBase64(content) });
+    this.emitter.fire([{ type: vscode.FileChangeType.Changed, uri: uri }]);
+  }
+
+  async createDirectory(uri) {
+    await request('mkdir', { path: uri.path });
+    this.emitter.fire([{ type: vscode.FileChangeType.Created, uri: uri }]);
+  }
+
+  async delete(uri, options) {
+    await request('delete', { path: uri.path });
+    this.emitter.fire([{ type: vscode.FileChangeType.Deleted, uri: uri }]);
+  }
+
+  async rename(from, to, options) {
+    await request('rename', { from: from.path, to: to.path });
+    this.emitter.fire([{ type: vscode.FileChangeType.Deleted, uri: from }]);
+    this.emitter.fire([{ type: vscode.FileChangeType.Created, uri: to }]);
+  }
+}
+
+function activate(context) {
+  const provider = new AndroidFileSystemProvider();
+  context.subscriptions.push(vscode.workspace.registerFileSystemProvider('android', provider, { isCaseSensitive: true }));
+  context.subscriptions.push(vscode.commands.registerCommand('androidFs.openWorkspace', async function () {
+    const root = await request('roots', {});
+    const uri = vscode.Uri.parse('android:/');
+    await vscode.commands.executeCommand('vscode.openFolder', uri, { forceNewWindow: false });
+  }));
+}
+
+function deactivate() {}
+
+module.exports = { activate: activate, deactivate: deactivate };

@@ -1,0 +1,23 @@
+{
+  "name": "android-fs",
+  "displayName": "Android File System",
+  "description": "Native android file system provider",
+  "publisher": "local",
+  "version": "1.0.0",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "activationEvents": [
+    "*"
+  ],
+  "main": "./extension.js",
+  "browser": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "androidFs.openWorkspace",
+        "title": "Android: Open Native Workspace"
+      }
+    ]
+  }
+}

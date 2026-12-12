@@ -1,0 +1,156 @@
+package dev.ylh.vscode.electron
+
+import android.webkit.WebResourceResponse
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.net.URLDecoder
+import java.util.Base64
+
+class NativeFs(private val root: File) {
+
+    init {
+        if (!root.exists()) {
+            root.mkdirs()
+        }
+    }
+
+    fun handle(path: String, query: String?): WebResourceResponse {
+        val params = parseQuery(query)
+        val result = runCatching {
+            when (path) {
+                "/native/fs/list" -> list(params)
+                "/native/fs/stat" -> stat(params)
+                "/native/fs/read" -> read(params)
+                "/native/fs/write" -> write(params)
+                "/native/fs/mkdir" -> mkdir(params)
+                "/native/fs/delete" -> delete(params)
+                "/native/fs/rename" -> rename(params)
+                "/native/fs/roots" -> roots()
+                else -> json(JSONObject().put("error", "unknown endpoint"))
+            }
+        }
+        return result.getOrElse { json(JSONObject().put("error", it.message ?: "native fs failure")) }
+    }
+
+    private fun roots(): WebResourceResponse {
+        val node = JSONObject()
+            .put("name", "workspace")
+            .put("path", "/")
+            .put("isDirectory", true)
+        return json(JSONObject().put("root", node).put("absolute", root.absolutePath))
+    }
+
+    private fun list(params: Map<String, String>): WebResourceResponse {
+        val directory = resolve(params["path"] ?: "/")
+        if (!directory.isDirectory) {
+            return json(JSONObject().put("error", "not a directory"))
+        }
+        val entries = JSONArray()
+        directory.listFiles()?.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))?.forEach { child ->
+            entries.put(
+                JSONObject()
+                    .put("name", child.name)
+                    .put("isDirectory", child.isDirectory)
+                    .put("size", child.length())
+                    .put("mtime", child.lastModified())
+            )
+        }
+        return json(JSONObject().put("path", params["path"] ?: "/").put("entries", entries))
+    }
+
+    private fun stat(params: Map<String, String>): WebResourceResponse {
+        val file = resolve(params["path"] ?: "/")
+        return json(
+            JSONObject()
+                .put("name", file.name)
+                .put("isDirectory", file.isDirectory)
+                .put("size", file.length())
+                .put("mtime", file.lastModified())
+                .put("ctime", file.lastModified())
+                .put("exists", file.exists())
+        )
+    }
+
+    private fun read(params: Map<String, String>): WebResourceResponse {
+        val file = resolve(params["path"] ?: "/")
+        if (!file.exists() || file.isDirectory) {
+            return response(404, "Not Found", "text/plain", ByteArrayInputStream(ByteArray(0)))
+        }
+        return response(200, "OK", "application/octet-stream", file.inputStream(), null)
+    }
+
+    private fun write(params: Map<String, String>): WebResourceResponse {
+        val file = resolve(params["path"] ?: "")
+        val data = params["data"] ?: ""
+        val bytes = runCatching { Base64.getDecoder().decode(data) }.getOrElse { ByteArray(0) }
+        file.parentFile?.mkdirs()
+        file.writeBytes(bytes)
+        return json(JSONObject().put("ok", true).put("size", bytes.size))
+    }
+
+    private fun mkdir(params: Map<String, String>): WebResourceResponse {
+        val file = resolve(params["path"] ?: "")
+        file.mkdirs()
+        return json(JSONObject().put("ok", true))
+    }
+
+    private fun delete(params: Map<String, String>): WebResourceResponse {
+        val file = resolve(params["path"] ?: "")
+        val removed = if (file.isDirectory) file.deleteRecursively() else file.delete()
+        return json(JSONObject().put("ok", removed))
+    }
+
+    private fun rename(params: Map<String, String>): WebResourceResponse {
+        val from = resolve(params["from"] ?: "")
+        val to = resolve(params["to"] ?: "")
+        to.parentFile?.mkdirs()
+        return json(JSONObject().put("ok", from.renameTo(to)))
+    }
+
+    private fun resolve(path: String): File {
+        val relative = path.trimStart('/')
+        val candidate = File(root, relative).canonicalFile
+        val rootPath = root.canonicalFile.absolutePath
+        if (!candidate.absolutePath.startsWith(rootPath)) {
+            throw IllegalArgumentException("path outside workspace")
+        }
+        return candidate
+    }
+
+    private fun parseQuery(query: String?): Map<String, String> {
+        if (query.isNullOrEmpty()) {
+            return emptyMap()
+        }
+        val result = LinkedHashMap<String, String>()
+        for (pair in query.split("&")) {
+            if (pair.isEmpty()) {
+                continue
+            }
+            val index = pair.indexOf('=')
+            val key = if (index < 0) pair else pair.substring(0, index)
+            val value = if (index < 0) "" else pair.substring(index + 1)
+            result[URLDecoder.decode(key, "UTF-8")] = URLDecoder.decode(value, "UTF-8")
+        }
+        return result
+    }
+
+    private fun json(body: JSONObject): WebResourceResponse {
+        val bytes = body.toString().toByteArray()
+        return response(200, "OK", "application/json", ByteArrayInputStream(bytes))
+    }
+
+    private fun response(
+        status: Int,
+        reason: String,
+        mime: String,
+        stream: java.io.InputStream,
+        encoding: String? = "UTF-8"
+    ): WebResourceResponse {
+        val headers = HashMap<String, String>()
+        headers["Access-Control-Allow-Origin"] = "*"
+        headers["Cache-Control"] = "no-store"
+        return WebResourceResponse(mime, encoding, status, reason, headers, stream)
+    }
+}

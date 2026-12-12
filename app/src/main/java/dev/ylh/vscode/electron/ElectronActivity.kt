@@ -11,15 +11,19 @@ import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import java.io.File
 
 class ElectronActivity : ComponentActivity() {
 
     private lateinit var webView: WebView
 
+    private lateinit var nativeFs: NativeFs
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WebView.setWebContentsDebuggingEnabled(true)
+        nativeFs = NativeFs(File(filesDir, "workspace"))
         webView = WebView(this)
         webView.setBackgroundColor(0xFF1E1E1E.toInt())
         webView.settings.apply {
@@ -29,13 +33,20 @@ class ElectronActivity : ComponentActivity() {
             allowContentAccess = true
             cacheMode = WebSettings.LOAD_DEFAULT
             mediaPlaybackRequiresUserGesture = false
+            useWideViewPort = true
+            loadWithOverviewMode = false
         }
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
         webView.webViewClient = object : WebViewClientCompat() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                return assetLoader.shouldInterceptRequest(request.url)
+                val url = request.url
+                val path = url.path ?: return null
+                if (path.startsWith("/native/")) {
+                    return nativeFs.handle(path, url.query)
+                }
+                return assetLoader.shouldInterceptRequest(url)
             }
         }
         webView.webChromeClient = WebChromeClient()
