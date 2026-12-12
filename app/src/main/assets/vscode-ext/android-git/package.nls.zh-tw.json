@@ -1,0 +1,12 @@
+{
+  "displayName": "安卓 Git",
+  "description": "安卓執行環境的原生 Git 整合",
+  "refresh.title": "Git：重新整理安卓儲存庫",
+  "init.title": "Git：初始化安卓儲存庫",
+  "commit.title": "Git：提交所有變更",
+  "push.title": "Git：推送到 GitHub",
+  "owner.description": "GitHub 儲存庫擁有者",
+  "repo.description": "GitHub 儲存庫名稱",
+  "token.description": "GitHub 個人存取權杖",
+  "branch.description": "推送分支"
+}

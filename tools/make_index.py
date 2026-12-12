@@ -51,6 +51,16 @@ product = {
             "scheme": "https",
             "authority": "appassets.androidplatform.net",
             "path": "/assets/vscode-ext/android-lang"
+        },
+        {
+            "scheme": "https",
+            "authority": "appassets.androidplatform.net",
+            "path": "/assets/vscode-ext/lang-zh-hans"
+        },
+        {
+            "scheme": "https",
+            "authority": "appassets.androidplatform.net",
+            "path": "/assets/vscode-ext/lang-zh-hant"
         }
     ]
 }
@@ -67,6 +77,16 @@ html = """<!DOCTYPE html>
 </head>
 <body aria-label=""></body>
 <script>
+(function () {
+  var language = (navigator.language || 'en').toLowerCase();
+  var locale = 'en';
+  if (language.indexOf('zh') === 0) {
+    locale = (language.indexOf('tw') >= 0 || language.indexOf('hk') >= 0 || language.indexOf('mo') >= 0 || language.indexOf('hant') >= 0) ? 'zh-tw' : 'zh-cn';
+  }
+  if (!localStorage.getItem('vscode.nls.locale')) {
+    localStorage.setItem('vscode.nls.locale', locale);
+  }
+})();
 (function () {
   const original = window.matchMedia;
   window.matchMedia = function (query) {

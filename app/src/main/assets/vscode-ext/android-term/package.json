@@ -1,7 +1,7 @@
 {
   "name": "android-term",
-  "displayName": "Android Terminal",
-  "description": "Native shell terminal for the android runtime",
+  "displayName": "%displayName%",
+  "description": "%description%",
   "publisher": "local",
   "version": "1.0.0",
   "engines": {
@@ -16,7 +16,7 @@
     "commands": [
       {
         "command": "androidTerm.create",
-        "title": "Terminal: Create Android Terminal"
+        "title": "%create.title%"
       }
     ]
   }

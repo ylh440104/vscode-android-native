@@ -1,1 +1,12 @@
-{}
+{
+  "displayName": "Android Git",
+  "description": "Native git integration for the android runtime",
+  "refresh.title": "Git: Refresh Android Repository",
+  "init.title": "Git: Initialize Android Repository",
+  "commit.title": "Git: Commit All Changes",
+  "push.title": "Git: Push to GitHub",
+  "owner.description": "GitHub repository owner",
+  "repo.description": "GitHub repository name",
+  "token.description": "GitHub personal access token",
+  "branch.description": "Branch to push"
+}

@@ -1,1 +1,5 @@
-{}
+{
+  "displayName": "Android Terminal",
+  "description": "Native shell terminal for the android runtime",
+  "create.title": "Terminal: Create Android Terminal"
+}

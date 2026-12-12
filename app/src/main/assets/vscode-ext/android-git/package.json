@@ -1,7 +1,7 @@
 {
   "name": "android-git",
-  "displayName": "Android Git",
-  "description": "Native git integration for the android runtime",
+  "displayName": "%displayName%",
+  "description": "%description%",
   "publisher": "local",
   "version": "1.0.0",
   "engines": {
@@ -16,19 +16,19 @@
     "commands": [
       {
         "command": "androidGit.refresh",
-        "title": "Git: Refresh Android Repository"
+        "title": "%refresh.title%"
       },
       {
         "command": "androidGit.init",
-        "title": "Git: Initialize Android Repository"
+        "title": "%init.title%"
       },
       {
         "command": "androidGit.commit",
-        "title": "Git: Commit All Changes"
+        "title": "%commit.title%"
       },
       {
         "command": "androidGit.push",
-        "title": "Git: Push to GitHub"
+        "title": "%push.title%"
       }
     ],
     "configuration": {
@@ -37,22 +37,22 @@
         "androidGit.owner": {
           "type": "string",
           "default": "",
-          "description": "GitHub repository owner"
+          "description": "%owner.description%"
         },
         "androidGit.repo": {
           "type": "string",
           "default": "",
-          "description": "GitHub repository name"
+          "description": "%repo.description%"
         },
         "androidGit.token": {
           "type": "string",
           "default": "",
-          "description": "GitHub personal access token"
+          "description": "%token.description%"
         },
         "androidGit.branch": {
           "type": "string",
           "default": "main",
-          "description": "Branch to push"
+          "description": "%branch.description%"
         }
       }
     }

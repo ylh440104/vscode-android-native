@@ -1,7 +1,7 @@
 {
   "name": "android-fs",
-  "displayName": "Android File System",
-  "description": "Native android file system provider",
+  "displayName": "%displayName%",
+  "description": "%description%",
   "publisher": "local",
   "version": "1.0.0",
   "engines": {
@@ -17,7 +17,7 @@
     "commands": [
       {
         "command": "androidFs.openWorkspace",
-        "title": "Android: Open Native Workspace"
+        "title": "%openWorkspace.title%"
       }
     ]
   }

@@ -1,0 +1,12 @@
+{
+  "displayName": "安卓 Git",
+  "description": "安卓运行时的原生 Git 集成",
+  "refresh.title": "Git：刷新安卓仓库",
+  "init.title": "Git：初始化安卓仓库",
+  "commit.title": "Git：提交所有更改",
+  "push.title": "Git：推送到 GitHub",
+  "owner.description": "GitHub 仓库所有者",
+  "repo.description": "GitHub 仓库名称",
+  "token.description": "GitHub 个人访问令牌",
+  "branch.description": "推送分支"
+}

@@ -1,1 +1,5 @@
-{}
+{
+  "displayName": "Android Language Services",
+  "description": "Native language services for the android runtime",
+  "refresh.title": "Language: Refresh Native Diagnostics"
+}

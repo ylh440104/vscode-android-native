@@ -36,6 +36,14 @@ jobs:
           tar -xzf /tmp/vscode-web.tgz -C /tmp/vscode-web
           mkdir -p app/src/main/assets/vscode
           cp -r /tmp/vscode-web/package/dist/. app/src/main/assets/vscode/
+          curl -sL "https://open-vsx.org/api/MS-CEINTL/vscode-language-pack-zh-hans/1.91.0/file/MS-CEINTL.vscode-language-pack-zh-hans-1.91.0.vsix" -o /tmp/zh-hans.vsix
+          curl -sL "https://open-vsx.org/api/MS-CEINTL/vscode-language-pack-zh-hant/1.91.0/file/MS-CEINTL.vscode-language-pack-zh-hant-1.91.0.vsix" -o /tmp/zh-hant.vsix
+          mkdir -p /tmp/zhx /tmp/zht
+          unzip -o -q /tmp/zh-hans.vsix -d /tmp/zhx
+          unzip -o -q /tmp/zh-hant.vsix -d /tmp/zht
+          mkdir -p app/src/main/assets/vscode-ext/lang-zh-hans app/src/main/assets/vscode-ext/lang-zh-hant
+          cp -r /tmp/zhx/extension/. app/src/main/assets/vscode-ext/lang-zh-hans/
+          cp -r /tmp/zht/extension/. app/src/main/assets/vscode-ext/lang-zh-hant/
           python3 tools/make_index.py
           du -sh app/src/main/assets/vscode
 

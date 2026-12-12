@@ -1,1 +1,5 @@
-{}
+{
+  "displayName": "Android File System",
+  "description": "Native android file system provider",
+  "openWorkspace.title": "Android: Open Native Workspace"
+}
