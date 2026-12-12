@@ -69,14 +69,14 @@ jobs:
           echo "exit=$?"
           ls -l "$HOME/go/bin" || true
           ls -l "$HOME/go/bin/android_arm64" || true
-          mkdir -p app/src/main/assets/toolchains
+          mkdir -p app/src/main/jniLibs/arm64-v8a
           BIN="$HOME/go/bin/android_arm64/gopls"
           if [ ! -f "$BIN" ]; then BIN="$HOME/go/bin/gopls"; fi
           if [ -f "$BIN" ]; then
-            cp "$BIN" app/src/main/assets/toolchains/gopls
-            chmod 644 app/src/main/assets/toolchains/gopls
-            ls -l app/src/main/assets/toolchains/gopls
-            file app/src/main/assets/toolchains/gopls || true
+            cp "$BIN" app/src/main/jniLibs/arm64-v8a/libgopls.so
+            chmod 644 app/src/main/jniLibs/arm64-v8a/libgopls.so
+            ls -l app/src/main/jniLibs/arm64-v8a/libgopls.so
+            file app/src/main/jniLibs/arm64-v8a/libgopls.so || true
           fi
 
       - name: Build debug apk

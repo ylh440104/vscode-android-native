@@ -31,7 +31,7 @@ class ElectronActivity : ComponentActivity() {
         }
         var nativePort = 0
         nativeFs = NativeFs(workspaceRoot) { nativePort }
-        val httpServer = NativeHttpServer(workspaceRoot, nativeFs)
+        val httpServer = NativeHttpServer(workspaceRoot, nativeFs, applicationInfo.nativeLibraryDir)
         httpServer.start()
         nativePort = httpServer.port
         webView = WebView(this)

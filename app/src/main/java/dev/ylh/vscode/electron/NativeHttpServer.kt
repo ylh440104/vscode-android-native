@@ -11,11 +11,11 @@ import java.net.URI
 import java.net.URLDecoder
 import java.util.Locale
 
-class NativeHttpServer(private val root: File, private val fs: NativeFs) {
+class NativeHttpServer(private val root: File, private val fs: NativeFs, libraryDir: String = "") {
 
     private val lsp = LspServer(root)
 
-    private val bridge = LspBridge(root)
+    private val bridge = LspBridge(root, libraryDir)
 
     private var serverSocket: ServerSocket? = null
 

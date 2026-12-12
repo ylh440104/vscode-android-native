@@ -6,7 +6,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.ConcurrentLinkedQueue
 
-class LspBridge(private val root: File) {
+class LspBridge(private val root: File, private val libraryDir: String = "") {
 
     private val queue = ConcurrentLinkedQueue<String>()
 
@@ -98,14 +98,16 @@ class LspBridge(private val root: File) {
     }
 
     private fun executableFor(language: String): File? {
-        val toolchains = File(root.parentFile, "toolchains")
         val name = when (language) {
-            "go" -> "gopls"
-            "rust" -> "rust-analyzer"
-            "c", "cpp" -> "clangd"
+            "go" -> "libgopls.so"
+            "rust" -> "librust_analyzer.so"
+            "c", "cpp" -> "libclangd.so"
             else -> return null
         }
-        val file = File(toolchains, name)
+        if (libraryDir.isEmpty()) {
+            return null
+        }
+        val file = File(libraryDir, name)
         if (!file.exists() || !file.canExecute()) {
             return null
         }
