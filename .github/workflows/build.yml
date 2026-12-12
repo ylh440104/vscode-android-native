@@ -46,6 +46,7 @@ jobs:
           cp -r /tmp/zht/extension/. app/src/main/assets/vscode-ext/lang-zh-hant/
           printf '{}\n' > app/src/main/assets/vscode-ext/lang-zh-hans/package.nls.json
           printf '{}\n' > app/src/main/assets/vscode-ext/lang-zh-hant/package.nls.json
+          python3 tools/build_nls.py
           python3 tools/make_index.py
           du -sh app/src/main/assets/vscode
 
