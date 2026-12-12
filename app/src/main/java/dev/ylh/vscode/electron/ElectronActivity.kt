@@ -50,16 +50,12 @@ class ElectronActivity : ComponentActivity() {
         }
         var nativePort = 0
         nativeFs = NativeFs(workspaceRoot, { nativePort }, applicationInfo.nativeLibraryDir)
-        val httpServer = NativeHttpServer(
-            workspaceRoot,
-            nativeFs,
-            applicationInfo.nativeLibraryDir,
-            toolchains
-        ) {
+        val importPicker: () -> Unit = {
             runOnUiThread {
                 runCatching { importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
             }
-        }, { path ->
+        }
+        val installFromPath: (String) -> org.json.JSONObject = { path ->
             val file = File(path).canonicalFile
             val allowed = file.absolutePath.startsWith(filesDir.canonicalPath) ||
                 file.absolutePath.startsWith(cacheDir.canonicalPath)
@@ -69,6 +65,14 @@ class ElectronActivity : ComponentActivity() {
                 file.inputStream().use { stream -> toolchains.install(stream) }
             }
         }
+        val httpServer = NativeHttpServer(
+            workspaceRoot,
+            nativeFs,
+            applicationInfo.nativeLibraryDir,
+            toolchains,
+            importPicker,
+            installFromPath
+        )
         httpServer.start()
         nativePort = httpServer.port
         webView = WebView(this)

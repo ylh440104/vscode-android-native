@@ -150,6 +150,11 @@ class Toolchain(private val root: File, private val manifest: JSONObject) {
         return file
     }
 
+    fun binDirectory(): File? {
+        val directory = File(root, "bin")
+        return if (directory.isDirectory) directory else null
+    }
+
     fun goroot(): File? {
         val relative = manifest.optString("goroot")
         if (relative.isEmpty()) {
