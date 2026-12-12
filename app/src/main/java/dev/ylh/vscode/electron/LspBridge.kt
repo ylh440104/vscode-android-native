@@ -8,7 +8,11 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.ConcurrentLinkedQueue
 
-class LspBridge(private val root: File, private val libraryDir: String = "") {
+class LspBridge(
+    private val root: File,
+    private val libraryDir: String = "",
+    private val toolchains: ToolchainManager? = null
+) {
 
     class QueuedMessage(val language: String, val payload: String)
 
@@ -153,35 +157,46 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
 
     private fun executableFor(language: String): File? {
         val name = when (language) {
-            "go" -> "libgopls.so"
-            "rust" -> "librust_analyzer.so"
-            "c", "cpp" -> "libclangd.so"
+            "go" -> "gopls"
+            "rust" -> "rust-analyzer"
+            "c", "cpp" -> "clangd"
             else -> return null
         }
-        if (libraryDir.isEmpty()) {
+        val toolchain = toolchains?.toolchainFor(language)
+        if (toolchain == null) {
+            android.util.Log.i("LspBridge", "no toolchain installed for " + language)
             return null
         }
-        val file = File(libraryDir, name)
-        if (!file.exists() || !file.canExecute()) {
-            android.util.Log.i("LspBridge", "no executable " + file.absolutePath)
+        val file = toolchain.binary(name)
+        if (file == null) {
+            android.util.Log.i("LspBridge", "toolchain has no " + name)
             return null
         }
         return file
     }
 
-    private fun prepareEnvironment(builder: ProcessBuilder) {
+    private fun prepareEnvironment(builder: ProcessBuilder, language: String) {
         val home = root.parentFile ?: root
         val environment = builder.environment()
         environment["HOME"] = home.absolutePath
         environment["XDG_CONFIG_HOME"] = File(home, "config").absolutePath
         environment["XDG_CACHE_HOME"] = File(home, "cache").absolutePath
         environment["GOCACHE"] = File(home, "gocache").absolutePath
-        val goroot = File(home, "goroot")
-        if (File(goroot, "src").exists()) {
-            environment["GOROOT"] = goroot.absolutePath
-        }
         environment["GOPATH"] = File(home, "gopath").absolutePath
-        environment["PATH"] = File(home, "goroot/bin").absolutePath + ":/system/bin:/system/xbin:" + home.absolutePath
+        val entries = ArrayList<String>()
+        val toolchain = toolchains?.toolchainFor(language)
+        val goroot = toolchain?.goroot()
+        if (goroot != null) {
+            environment["GOROOT"] = goroot.absolutePath
+            entries.add(File(goroot, "bin").absolutePath)
+        }
+        val bin = toolchain?.binDirectory()
+        if (bin != null) {
+            entries.add(bin.absolutePath)
+        }
+        entries.add("/system/bin")
+        entries.add("/system/xbin")
+        environment["PATH"] = entries.joinToString(":")
     }
 
     private fun startTcpProcess(executable: File, arguments: List<String>, language: String): Session? {
@@ -195,7 +210,7 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
             val builder = ProcessBuilder(command)
                 .directory(root)
                 .redirectErrorStream(false)
-            prepareEnvironment(builder)
+            prepareEnvironment(builder, language)
             val process = builder.start()
             val started = System.currentTimeMillis()
             var socket: Socket? = null
@@ -219,18 +234,18 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
 
     private fun startProcess(executable: File, language: String): Session? {
         android.util.Log.i("LspBridge", "starting " + executable.absolutePath)
-        if (executable.name == "libgopls.so") {
+        if (executable.name == "gopls") {
             return startTcpProcess(executable, listOf("serve"), language)
         }
         return runCatching {
-            val arguments = if (executable.name == "libclangd.so") listOf("--stdio") else emptyList()
+            val arguments = if (executable.name == "clangd") listOf("--stdio") else emptyList()
             val command = ArrayList<String>()
             command.add(executable.absolutePath)
             command.addAll(arguments)
             val builder = ProcessBuilder(command)
                 .directory(root)
                 .redirectErrorStream(false)
-            prepareEnvironment(builder)
+            prepareEnvironment(builder, language)
             val process = builder.start()
             ProcessSession(process, language)
         }.getOrNull()

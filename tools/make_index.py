@@ -35,33 +35,10 @@ product = {
         {
             "scheme": "https",
             "authority": "appassets.androidplatform.net",
-            "path": "/assets/vscode-ext/android-fs"
-        },
-        {
-            "scheme": "https",
-            "authority": "appassets.androidplatform.net",
-            "path": "/assets/vscode-ext/android-term"
-        },
-        {
-            "scheme": "https",
-            "authority": "appassets.androidplatform.net",
-            "path": "/assets/vscode-ext/android-git"
-        },
-        {
-            "scheme": "https",
-            "authority": "appassets.androidplatform.net",
-            "path": "/assets/vscode-ext/android-lsp"
-        },
-        {
-            "scheme": "https",
-            "authority": "appassets.androidplatform.net",
-            "path": "/assets/vscode-ext/lang-zh-hans"
-        },
-        {
-            "scheme": "https",
-            "authority": "appassets.androidplatform.net",
-            "path": "/assets/vscode-ext/lang-zh-hant"
+            "path": "/assets/vscode-ext/" + name
         }
+        for name in sorted(os.listdir("app/src/main/assets/vscode-ext"))
+        if os.path.isdir(os.path.join("app/src/main/assets/vscode-ext", name))
     ]
 }
 

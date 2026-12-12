@@ -1,0 +1,41 @@
+{
+  "name": "android-ext",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "version": "1.0.0",
+  "publisher": "android",
+  "engines": {
+    "vscode": "^1.84.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished",
+    "onCommand:androidExt.import",
+    "onCommand:androidExt.manage"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "androidExt.import",
+        "title": "%command.import%"
+      },
+      {
+        "command": "androidExt.manage",
+        "title": "%command.manage%"
+      }
+    ],
+    "configuration": {
+      "title": "%config.title%",
+      "properties": {
+        "android.extensions.toolchains": {
+          "type": "array",
+          "default": [],
+          "description": "%config.toolchains%"
+        }
+      }
+    }
+  }
+}

@@ -11,11 +11,18 @@ import java.net.URI
 import java.net.URLDecoder
 import java.util.Locale
 
-class NativeHttpServer(private val root: File, private val fs: NativeFs, libraryDir: String = "") {
+class NativeHttpServer(
+    private val root: File,
+    private val fs: NativeFs,
+    libraryDir: String = "",
+    private val toolchains: ToolchainManager? = null,
+    private val requestImport: (() -> Unit)? = null,
+    private val installFromPath: ((String) -> JSONObject)? = null
+) {
 
     private val lsp = LspServer(root)
 
-    private val bridge = LspBridge(root, libraryDir)
+    private val bridge = LspBridge(root, libraryDir, toolchains)
 
     private var serverSocket: ServerSocket? = null
 
@@ -71,6 +78,9 @@ class NativeHttpServer(private val root: File, private val fs: NativeFs, library
                     path == "/native/lsp" -> lspReply(body)
                     path == "/native/lsp/send" -> bridgeSend(params, body)
                     path == "/native/lsp/poll" -> bridgePoll()
+                    path == "/native/ext/list" -> extensionList()
+                    path == "/native/ext/import" -> importExtension(params)
+                    path == "/native/ext/remove" -> removeExtension(params)
                     else -> delegate(path, uri?.rawQuery)
                 }
                 val header = "HTTP/1.1 " + response.status + " OK\r\n" +
@@ -88,6 +98,31 @@ class NativeHttpServer(private val root: File, private val fs: NativeFs, library
         }.onFailure {
             android.util.Log.w("NativeHttp", it.message ?: "request failed")
         }
+    }
+
+    private fun extensionList(): Payload {
+        val items = toolchains?.list() ?: JSONArray()
+        return Payload(200, "application/json", JSONObject().put("items", items).toString().toByteArray())
+    }
+
+    private fun importExtension(params: Map<String, String>): Payload {
+        val path = params["path"]
+        if (path != null) {
+            val installer = installFromPath
+                ?: return Payload(200, "application/json", "{\"ok\":false,\"error\":\"unavailable\"}".toByteArray())
+            return Payload(200, "application/json", installer.invoke(path).toString().toByteArray())
+        }
+        if (requestImport == null) {
+            return Payload(200, "application/json", "{\"ok\":false,\"error\":\"unavailable\"}".toByteArray())
+        }
+        requestImport.invoke()
+        return Payload(200, "application/json", "{\"ok\":true}".toByteArray())
+    }
+
+    private fun removeExtension(params: Map<String, String>): Payload {
+        val id = params["id"] ?: return Payload(400, "application/json", "{\"error\":\"missing id\"}".toByteArray())
+        val removed = toolchains?.remove(id) ?: false
+        return Payload(200, "application/json", JSONObject().put("ok", removed).toString().toByteArray())
     }
 
     private fun bridgeSend(params: Map<String, String>, body: ByteArray): Payload {

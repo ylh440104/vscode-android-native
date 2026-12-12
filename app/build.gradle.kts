@@ -11,7 +11,7 @@ android {
     defaultConfig {
         applicationId = "dev.ylh.vscode"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 28
         versionCode = 1
         versionName = "1.150.0"
     }

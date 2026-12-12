@@ -1,6 +1,7 @@
 package dev.ylh.vscode.electron
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import android.webkit.WebChromeClient
@@ -9,6 +10,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import java.io.File
@@ -19,24 +21,54 @@ class ElectronActivity : ComponentActivity() {
 
     private lateinit var nativeFs: NativeFs
 
+    private lateinit var toolchains: ToolchainManager
+
+    private val importLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) {
+            return@registerForActivityResult
+        }
+        Thread({
+            val result = runCatching {
+                contentResolver.openInputStream(uri)?.use { stream -> toolchains.install(stream) }
+            }.getOrNull()
+            android.util.Log.i("Toolchain", "import " + (result ?: "failed"))
+        }, "extension-import").start()
+        runCatching {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WebView.setWebContentsDebuggingEnabled(true)
-        installToolchains()
+        toolchains = ToolchainManager(this)
         val workspaceRoot = File(filesDir, "workspace")
         dev.ylh.vscode.model.Workspace(workspaceRoot).ensureSeed()
         if (!dev.ylh.vscode.model.GitRepo(workspaceRoot).isRepository()) {
             dev.ylh.vscode.model.GitRepo(workspaceRoot).init()
         }
         var nativePort = 0
-        nativeFs = NativeFs(
+        nativeFs = NativeFs(workspaceRoot, { nativePort }, applicationInfo.nativeLibraryDir)
+        val httpServer = NativeHttpServer(
             workspaceRoot,
-            { nativePort },
+            nativeFs,
             applicationInfo.nativeLibraryDir,
-            File(filesDir, "goroot").absolutePath
-        )
-        val httpServer = NativeHttpServer(workspaceRoot, nativeFs, applicationInfo.nativeLibraryDir)
+            toolchains
+        ) {
+            runOnUiThread {
+                runCatching { importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
+            }
+        }, { path ->
+            val file = File(path).canonicalFile
+            val allowed = file.absolutePath.startsWith(filesDir.canonicalPath) ||
+                file.absolutePath.startsWith(cacheDir.canonicalPath)
+            if (!allowed || !file.exists()) {
+                org.json.JSONObject().put("ok", false).put("error", "path not allowed")
+            } else {
+                file.inputStream().use { stream -> toolchains.install(stream) }
+            }
+        }
         httpServer.start()
         nativePort = httpServer.port
         webView = WebView(this)
@@ -72,95 +104,6 @@ class ElectronActivity : ComponentActivity() {
         webView.addJavascriptInterface(ElectronBridge(this, webView), "ElectronNative")
         setContentView(webView)
         webView.loadUrl("https://appassets.androidplatform.net/assets/vscode/index.html")
-    }
-
-    private fun installGoRoot() {
-        val target = File(filesDir, "goroot")
-        if (File(target, "src").exists()) {
-            return
-        }
-        runCatching {
-            assets.open("goroot.zip").use { input ->
-                java.util.zip.ZipInputStream(input.buffered()).use { zip ->
-                    while (true) {
-                        val entry = zip.nextEntry ?: break
-                        val file = File(target, entry.name)
-                        if (entry.isDirectory) {
-                            file.mkdirs()
-                        } else {
-                            file.parentFile?.mkdirs()
-                            file.outputStream().use { output -> zip.copyTo(output) }
-                        }
-                        zip.closeEntry()
-                    }
-                }
-            }
-        }
-    }
-
-    private fun installGoBinary() {
-        val target = File(filesDir, "goroot/bin")
-        target.mkdirs()
-        val go = File(target, "go")
-        if (go.exists()) {
-            return
-        }
-        runCatching {
-            val source = File(applicationInfo.nativeLibraryDir, "libgo.so")
-            if (!source.exists()) {
-                return
-            }
-            try {
-                java.nio.file.Files.createSymbolicLink(go.toPath(), source.toPath())
-            } catch (error: Exception) {
-                source.inputStream().use { input ->
-                    go.outputStream().use { output -> input.copyTo(output) }
-                }
-                go.setExecutable(true)
-            }
-        }
-    }
-
-    private fun installGoTools() {
-        val target = File(filesDir, "goroot/pkg/tool/android_arm64")
-        target.mkdirs()
-        for (name in listOf("compile", "asm", "link", "pack", "cgo", "addr2line", "buildid", "nm", "objdump", "cover", "vet", "fix")) {
-            val source = File(applicationInfo.nativeLibraryDir, "libgo_tool_" + name + ".so")
-            if (!source.exists()) {
-                continue
-            }
-            val link = File(target, name)
-            if (link.exists()) {
-                link.delete()
-            }
-            runCatching {
-                java.nio.file.Files.createSymbolicLink(link.toPath(), source.toPath())
-            }
-        }
-    }
-
-    private fun installToolchains() {
-        installGoRoot()
-        installGoBinary()
-        installGoTools()
-        val target = File(filesDir, "toolchains")
-        target.mkdirs()
-        val names = assets.list("toolchains") ?: return
-        for (name in names) {
-            val file = File(target, name)
-            if (file.exists() && file.length() > 0L) {
-                file.setExecutable(true)
-                continue
-            }
-            runCatching {
-                assets.open("toolchains/" + name).use { input ->
-                    file.outputStream().use { output ->
-                        input.copyTo(output)
-                    }
-                }
-                file.setExecutable(true)
-            }
-        }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {

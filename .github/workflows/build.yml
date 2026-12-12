@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -61,22 +61,18 @@ jobs:
           NDK="$ANDROID_NDK_LATEST_HOME"
           if [ -z "$NDK" ]; then NDK="$ANDROID_NDK_HOME"; fi
           if [ -z "$NDK" ]; then NDK=$(ls -d /usr/local/lib/android/sdk/ndk/* 2>/dev/null | tail -1); fi
-          echo "ndk=$NDK"
           export GOOS=android GOARCH=arm64 CGO_ENABLED=1
           export CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang"
           export CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang++"
           go install golang.org/x/tools/gopls@v0.19.0
           echo "exit=$?"
-          ls -l "$HOME/go/bin" || true
-          ls -l "$HOME/go/bin/android_arm64" || true
-          mkdir -p app/src/main/jniLibs/arm64-v8a
           BIN="$HOME/go/bin/android_arm64/gopls"
           if [ ! -f "$BIN" ]; then BIN="$HOME/go/bin/gopls"; fi
+          mkdir -p /tmp/pack-go/bin
           if [ -f "$BIN" ]; then
-            cp "$BIN" app/src/main/jniLibs/arm64-v8a/libgopls.so
-            chmod 644 app/src/main/jniLibs/arm64-v8a/libgopls.so
-            ls -l app/src/main/jniLibs/arm64-v8a/libgopls.so
-            file app/src/main/jniLibs/arm64-v8a/libgopls.so || true
+            cp "$BIN" /tmp/pack-go/bin/gopls
+            ls -l /tmp/pack-go/bin/gopls
+            file /tmp/pack-go/bin/gopls || true
           fi
 
       - name: Build go toolchain for android arm64
@@ -91,32 +87,43 @@ jobs:
           export CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang"
           export CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang++"
           GOROOT_DIR=$(go env GOROOT)
-          echo "goroot=$GOROOT_DIR"
-          mkdir -p app/src/main/jniLibs/arm64-v8a
+          mkdir -p /tmp/pack-go/bin /tmp/pack-go/goroot
           cd "$GOROOT_DIR/src"
-          go build -o "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libgo.so" cmd/go
-          echo "exit=$?"
-          ls -l "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libgo.so" || true
-          rm -rf /tmp/goroot
-          mkdir -p /tmp/goroot
-          cp -rL "$GOROOT_DIR/src" /tmp/goroot/src
-          rm -rf /tmp/goroot/src/cmd
-          du -sh /tmp/goroot/src
-          cp "$GOROOT_DIR/VERSION" /tmp/goroot/VERSION 2>/dev/null || true
-          cp "$GOROOT_DIR/go.env" /tmp/goroot/go.env 2>/dev/null || true
-          mkdir -p /tmp/goroot/pkg/tool/android_arm64
+          go build -o /tmp/pack-go/bin/go cmd/go
+          cp -rL "$GOROOT_DIR/src" /tmp/pack-go/goroot/src
+          rm -rf /tmp/pack-go/goroot/src/cmd
+          cp "$GOROOT_DIR/VERSION" /tmp/pack-go/goroot/VERSION 2>/dev/null || true
+          cp "$GOROOT_DIR/go.env" /tmp/pack-go/goroot/go.env 2>/dev/null || true
+          mkdir -p /tmp/pack-go/goroot/pkg/tool/android_arm64
           for tool in compile asm link pack cgo addr2line buildid nm objdump cover vet fix; do
-            go build -o "/tmp/goroot/pkg/tool/android_arm64/$tool" "cmd/$tool" 2>/tmp/tool_err.txt || { echo "skip $tool"; tail -3 /tmp/tool_err.txt; }
-            if [ -f "/tmp/goroot/pkg/tool/android_arm64/$tool" ]; then
-              cp "/tmp/goroot/pkg/tool/android_arm64/$tool" "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libgo_tool_$tool.so"
-            fi
+            go build -o "/tmp/pack-go/goroot/pkg/tool/android_arm64/$tool" "cmd/$tool" 2>/tmp/tool_err.txt || { echo "skip $tool"; tail -3 /tmp/tool_err.txt; }
           done
-          rm -rf /tmp/goroot/pkg
-          ls -l "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a" || true
-          cd /tmp/goroot
-          zip -qr "$GITHUB_WORKSPACE/app/src/main/assets/goroot.zip" .
-          ls -l "$GITHUB_WORKSPACE/app/src/main/assets/goroot.zip"
-          unzip -l "$GITHUB_WORKSPACE/app/src/main/assets/goroot.zip" | grep -c android_arm64
+          ls -l /tmp/pack-go/goroot/pkg/tool/android_arm64
+          du -sh /tmp/pack-go
+
+      - name: Package language extensions
+        run: |
+          cd /tmp/pack-go
+          cat > manifest.json <<'JSON'
+          {"id":"go","name":"Go 语言支持","version":"1.0.0","languages":["go"],"binaries":{"gopls":"bin/gopls","go":"bin/go"},"goroot":"goroot"}
+          JSON
+          chmod +x bin/gopls bin/go
+          zip -qr "$GITHUB_WORKSPACE/go-toolchain.zip" .
+          cd "$GITHUB_WORKSPACE"
+          ls -lh go-toolchain.zip
+          unzip -l go-toolchain.zip | head -5
+
+      - name: Publish language extensions
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG=toolchains
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --title "Language toolchains" --notes "Offline language packs for VS Code on Android"
+          fi
+          gh release upload "$TAG" go-toolchain.zip --clobber
+          gh release view "$TAG" --json assets --jq '.assets[].name'
 
       - name: Build debug apk
         run: gradle :app:assembleDebug --no-daemon --stacktrace
