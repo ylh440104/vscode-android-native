@@ -97,11 +97,6 @@ jobs:
           go build -o "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libgo.so" cmd/go
           echo "exit=$?"
           ls -l "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libgo.so" || true
-          mkdir -p /tmp/goroot/pkg/tool/android_arm64
-          for tool in compile asm link pack cgo addr2line buildid nm objdump cover vet fix; do
-            go build -o "/tmp/goroot/pkg/tool/android_arm64/$tool" "cmd/$tool" 2>/tmp/tool_err.txt || { echo "skip $tool"; tail -3 /tmp/tool_err.txt; }
-          done
-          ls -l /tmp/goroot/pkg/tool/android_arm64 || true
           rm -rf /tmp/goroot
           mkdir -p /tmp/goroot
           cp -rL "$GOROOT_DIR/src" /tmp/goroot/src
@@ -109,9 +104,15 @@ jobs:
           du -sh /tmp/goroot/src
           cp "$GOROOT_DIR/VERSION" /tmp/goroot/VERSION 2>/dev/null || true
           cp "$GOROOT_DIR/go.env" /tmp/goroot/go.env 2>/dev/null || true
+          mkdir -p /tmp/goroot/pkg/tool/android_arm64
+          for tool in compile asm link pack cgo addr2line buildid nm objdump cover vet fix; do
+            go build -o "/tmp/goroot/pkg/tool/android_arm64/$tool" "cmd/$tool" 2>/tmp/tool_err.txt || { echo "skip $tool"; tail -3 /tmp/tool_err.txt; }
+          done
+          ls -l /tmp/goroot/pkg/tool/android_arm64
           cd /tmp/goroot
           zip -qr "$GITHUB_WORKSPACE/app/src/main/assets/goroot.zip" .
           ls -l "$GITHUB_WORKSPACE/app/src/main/assets/goroot.zip"
+          unzip -l "$GITHUB_WORKSPACE/app/src/main/assets/goroot.zip" | grep -c android_arm64
 
       - name: Build debug apk
         run: gradle :app:assembleDebug --no-daemon --stacktrace
