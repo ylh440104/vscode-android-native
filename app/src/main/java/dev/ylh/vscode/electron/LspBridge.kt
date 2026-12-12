@@ -1,0 +1,166 @@
+package dev.ylh.vscode.electron
+
+import java.io.BufferedInputStream
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.concurrent.ConcurrentLinkedQueue
+
+class LspBridge(private val root: File) {
+
+    private val queue = ConcurrentLinkedQueue<String>()
+
+    private val sessions = HashMap<String, Session>()
+
+    private val inProcess = LspServer(root)
+
+    private interface Session {
+        fun send(message: String)
+        fun alive(): Boolean
+    }
+
+    private inner class InProcessSession : Session {
+        override fun send(message: String) {
+            val reply = inProcess.handle(message)
+            if (reply != null) {
+                queue.add(reply)
+            }
+        }
+
+        override fun alive(): Boolean = true
+    }
+
+    private inner class ProcessSession(private val process: Process) : Session {
+        private val input: OutputStream = process.outputStream
+        private val lock = Any()
+
+        init {
+            Thread({ readFrames(BufferedInputStream(process.inputStream)) { queue.add(it) } }, "lsp-stdout").start()
+            Thread({ runCatching { process.errorStream.bufferedReader().use { it.readText() } } }, "lsp-stderr").start()
+        }
+
+        override fun send(message: String) {
+            synchronized(lock) {
+                runCatching {
+                    val bytes = message.toByteArray(Charsets.UTF_8)
+                    input.write(("Content-Length: " + bytes.size + "\r\n\r\n").toByteArray())
+                    input.write(bytes)
+                    input.flush()
+                }
+            }
+        }
+
+        override fun alive(): Boolean = process.isAlive
+    }
+
+    fun send(language: String, message: String) {
+        val session = sessionFor(language)
+        session.send(message)
+    }
+
+    fun poll(): List<String> {
+        val result = ArrayList<String>()
+        while (true) {
+            val item = queue.poll() ?: break
+            result.add(item)
+            if (result.size >= 200) {
+                break
+            }
+        }
+        return result
+    }
+
+    fun close() {
+        for (session in sessions.values) {
+            if (session is ProcessSession) {
+                runCatching { session.alive() }
+            }
+        }
+        sessions.clear()
+    }
+
+    private fun sessionFor(language: String): Session {
+        val executable = executableFor(language)
+        val key = if (executable != null) executable.name + ":" + language else "in-process"
+        val existing = sessions[key]
+        if (existing != null && existing.alive()) {
+            return existing
+        }
+        if (executable != null) {
+            val started = startProcess(executable)
+            if (started != null) {
+                sessions[key] = started
+                return started
+            }
+        }
+        val fallback = sessions.getOrPut("in-process") { InProcessSession() }
+        return fallback
+    }
+
+    private fun executableFor(language: String): File? {
+        val toolchains = File(root.parentFile, "toolchains")
+        val name = when (language) {
+            "go" -> "gopls"
+            "rust" -> "rust-analyzer"
+            "c", "cpp" -> "clangd"
+            else -> return null
+        }
+        val file = File(toolchains, name)
+        if (!file.exists() || !file.canExecute()) {
+            return null
+        }
+        return file
+    }
+
+    private fun startProcess(executable: File): Session? {
+        return runCatching {
+            val process = ProcessBuilder(executable.absolutePath, "--stdio")
+                .directory(root)
+                .redirectErrorStream(false)
+                .start()
+            ProcessSession(process)
+        }.getOrNull()
+    }
+
+    private fun readFrames(input: InputStream, onMessage: (String) -> Unit) {
+        while (true) {
+            var contentLength = -1
+            while (true) {
+                val line = readHeaderLine(input) ?: return
+                if (line.isEmpty()) {
+                    break
+                }
+                if (line.startsWith("Content-Length:", ignoreCase = true)) {
+                    contentLength = line.substringAfter(':').trim().toIntOrNull() ?: -1
+                }
+            }
+            if (contentLength < 0) {
+                continue
+            }
+            val body = ByteArray(contentLength)
+            var offset = 0
+            while (offset < contentLength) {
+                val read = input.read(body, offset, contentLength - offset)
+                if (read <= 0) {
+                    return
+                }
+                offset += read
+            }
+            onMessage(String(body, Charsets.UTF_8))
+        }
+    }
+
+    private fun readHeaderLine(input: InputStream): String? {
+        val builder = StringBuilder()
+        while (true) {
+            val value = input.read()
+            if (value < 0) {
+                return if (builder.isEmpty()) null else builder.toString()
+            }
+            if (value == '\n'.code) {
+                return builder.toString().trimEnd('\r')
+            }
+            builder.append(value.toChar())
+        }
+    }
+}

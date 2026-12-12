@@ -23,6 +23,7 @@ class ElectronActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WebView.setWebContentsDebuggingEnabled(true)
+        installToolchains()
         val workspaceRoot = File(filesDir, "workspace")
         dev.ylh.vscode.model.Workspace(workspaceRoot).ensureSeed()
         if (!dev.ylh.vscode.model.GitRepo(workspaceRoot).isRepository()) {
@@ -66,6 +67,27 @@ class ElectronActivity : ComponentActivity() {
         webView.addJavascriptInterface(ElectronBridge(this, webView), "ElectronNative")
         setContentView(webView)
         webView.loadUrl("https://appassets.androidplatform.net/assets/vscode/index.html")
+    }
+
+    private fun installToolchains() {
+        val target = File(filesDir, "toolchains")
+        target.mkdirs()
+        val names = assets.list("toolchains") ?: return
+        for (name in names) {
+            val file = File(target, name)
+            if (file.exists() && file.length() > 0L) {
+                file.setExecutable(true)
+                continue
+            }
+            runCatching {
+                assets.open("toolchains/" + name).use { input ->
+                    file.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                file.setExecutable(true)
+            }
+        }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {

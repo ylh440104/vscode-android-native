@@ -1,5 +1,6 @@
 package dev.ylh.vscode.electron
 
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.File
@@ -13,6 +14,8 @@ import java.util.Locale
 class NativeHttpServer(private val root: File, private val fs: NativeFs) {
 
     private val lsp = LspServer(root)
+
+    private val bridge = LspBridge(root)
 
     private var serverSocket: ServerSocket? = null
 
@@ -65,6 +68,8 @@ class NativeHttpServer(private val root: File, private val fs: NativeFs) {
                     path == "/native/fs/write" -> writeFile(params, body)
                     path == "/native/term/exec" -> exec(params)
                     path == "/native/lsp" -> lspReply(body)
+                    path == "/native/lsp/send" -> bridgeSend(params, body)
+                    path == "/native/lsp/poll" -> bridgePoll()
                     else -> delegate(path, uri?.rawQuery)
                 }
                 val header = "HTTP/1.1 " + response.status + " OK\r\n" +
@@ -82,6 +87,19 @@ class NativeHttpServer(private val root: File, private val fs: NativeFs) {
         }.onFailure {
             android.util.Log.w("NativeHttp", it.message ?: "request failed")
         }
+    }
+
+    private fun bridgeSend(params: Map<String, String>, body: ByteArray): Payload {
+        bridge.send(params["language"] ?: "", String(body, Charsets.UTF_8))
+        return Payload(200, "application/json", "{}".toByteArray())
+    }
+
+    private fun bridgePoll(): Payload {
+        val messages = JSONArray()
+        for (message in bridge.poll()) {
+            messages.put(JSONObject(message))
+        }
+        return Payload(200, "application/json", JSONObject().put("messages", messages).toString().toByteArray())
     }
 
     private fun lspReply(body: ByteArray): Payload {

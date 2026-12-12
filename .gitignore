@@ -11,3 +11,4 @@ local.properties
 app/src/main/assets/vscode/
 app/src/main/assets/vscode-ext/lang-zh-hans/
 app/src/main/assets/vscode-ext/lang-zh-hant/
+app/src/main/assets/toolchains/

@@ -50,6 +50,21 @@ jobs:
           python3 tools/make_index.py
           du -sh app/src/main/assets/vscode
 
+      - name: Build gopls for android arm64
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq > /dev/null 2>&1 || true
+          sudo apt-get install -y -qq golang-go > /dev/null 2>&1 || true
+          go version || exit 0
+          export GOOS=android GOARCH=arm64 CGO_ENABLED=0
+          go install golang.org/x/tools/gopls@v0.16.2 2>&1 | tail -5 || true
+          mkdir -p app/src/main/assets/toolchains
+          if [ -f "$HOME/go/bin/gopls" ]; then
+            cp "$HOME/go/bin/gopls" app/src/main/assets/toolchains/gopls
+            chmod 644 app/src/main/assets/toolchains/gopls
+            ls -l app/src/main/assets/toolchains/gopls
+          fi
+
       - name: Build debug apk
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
