@@ -181,7 +181,7 @@ class LspBridge(private val root: File, private val libraryDir: String = "") {
             environment["GOROOT"] = goroot.absolutePath
         }
         environment["GOPATH"] = File(home, "gopath").absolutePath
-        environment["PATH"] = "/system/bin:/system/xbin:" + home.absolutePath
+        environment["PATH"] = File(home, "goroot/bin").absolutePath + ":/system/bin:/system/xbin:" + home.absolutePath
     }
 
     private fun startTcpProcess(executable: File, arguments: List<String>, language: String): Session? {

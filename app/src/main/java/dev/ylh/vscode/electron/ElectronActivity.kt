@@ -98,8 +98,29 @@ class ElectronActivity : ComponentActivity() {
         }
     }
 
+    private fun installGoBinary() {
+        val target = File(filesDir, "goroot/bin")
+        target.mkdirs()
+        val go = File(target, "go")
+        if (go.exists() && go.length() > 0L) {
+            go.setExecutable(true)
+            return
+        }
+        runCatching {
+            val source = File(applicationInfo.nativeLibraryDir, "libgo.so")
+            if (!source.exists()) {
+                return
+            }
+            source.inputStream().use { input ->
+                go.outputStream().use { output -> input.copyTo(output) }
+            }
+            go.setExecutable(true)
+        }
+    }
+
     private fun installToolchains() {
         installGoRoot()
+        installGoBinary()
         val target = File(filesDir, "toolchains")
         target.mkdirs()
         val names = assets.list("toolchains") ?: return

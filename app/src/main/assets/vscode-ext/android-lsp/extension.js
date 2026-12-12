@@ -127,12 +127,6 @@ async function ensureInitialized(languageId) {
       workspaceFolders: [{ uri: 'android:/', name: 'workspace' }],
       capabilities: {}
     };
-    if (key === 'go' && nativeConfig && nativeConfig.libraryDir) {
-      params.initializationOptions = {
-        alternateTools: { go: nativeConfig.libraryDir + '/libgo.so' }
-      };
-      console.log('[android-lsp] go tool: ' + params.initializationOptions.alternateTools.go);
-    }
     await sendRaw({
       jsonrpc: '2.0',
       id: id,
