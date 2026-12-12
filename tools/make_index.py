@@ -114,7 +114,12 @@ const baseUrl = new URL('.', window.location.href).toString();
 Object.keys(self.webPackagePaths).forEach(function (key) {
   self.webPackagePaths[key] = baseUrl + "node_modules/" + key + "/" + self.webPackagePaths[key];
 });
-require.config({ baseUrl: new URL('out', baseUrl).toString(), recordStats: true, paths: self.webPackagePaths });
+const nlsConfig = {};
+const locale = localStorage.getItem('vscode.nls.locale') || navigator.language.toLowerCase();
+if (!locale.startsWith('en')) {
+  nlsConfig['vs/nls'] = { availableLanguages: { '*': locale } };
+}
+require.config({ baseUrl: new URL('out', baseUrl).toString(), recordStats: true, paths: self.webPackagePaths, ...nlsConfig });
 </script>
 <script src="out/vs/workbench/workbench.web.main.nls.js"></script>
 <script src="out/vs/workbench/workbench.web.main.js"></script>
