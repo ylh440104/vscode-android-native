@@ -168,12 +168,14 @@ html = """<!DOCTYPE html>
     create(document.body, {
       configuration: {
         productConfiguration: product,
+        folderUri: URI.parse("android:/"),
         additionalBuiltinExtensions: additional,
         configurationDefaults: product.configurationDefaults || {},
         initialColorScheme: "dark",
         developmentOptions: {}
       },
       workspaceProvider: {
+        workspace: { folderUri: URI.parse("android:/") },
         trusted: true,
         open: function () { return Promise.resolve(true); }
       }
