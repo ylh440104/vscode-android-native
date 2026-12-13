@@ -38,6 +38,46 @@
   }
 })();
 </script>
+<script>
+(function () {
+  if (!Promise.withResolvers) {
+    Promise.withResolvers = function () {
+      var resolve, reject;
+      var promise = new Promise(function (res, rej) { resolve = res; reject = rej; });
+      return { promise: promise, resolve: resolve, reject: reject };
+    };
+  }
+  if (!Array.prototype.toSorted) {
+    Array.prototype.toSorted = function (compare) { var copy = this.slice(); copy.sort(compare); return copy; };
+  }
+  if (!Array.prototype.toReversed) {
+    Array.prototype.toReversed = function () { return this.slice().reverse(); };
+  }
+  if (!Array.prototype.with) {
+    Array.prototype.with = function (index, value) {
+      var copy = this.slice();
+      var position = index >= 0 ? index : copy.length + index;
+      copy[position] = value;
+      return copy;
+    };
+  }
+  if (!String.prototype.toWellFormed) {
+    String.prototype.toWellFormed = function () { return String(this); };
+  }
+  if (!URL.canParse) {
+    URL.canParse = function (url, base) {
+      try { new URL(url, base); return true; } catch (error) { return false; }
+    };
+  }
+  if (!AbortSignal.timeout) {
+    AbortSignal.timeout = function (ms) {
+      var controller = new AbortController();
+      setTimeout(function () { controller.abort(new DOMException('TimeoutError', 'TimeoutError')); }, ms);
+      return controller.signal;
+    };
+  }
+})();
+</script>
 <script src="nls.messages.js"></script>
 <script>
   globalThis.__ANDROID_STORE_EXTENSIONS__ = [];

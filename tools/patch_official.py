@@ -4,12 +4,30 @@ import sys
 path = sys.argv[1]
 data = open(path, encoding="utf-8", errors="ignore").read()
 
-original = data
+replacements = [
+    (
+        "/^(?:\\p{RGI_Emoji}|[\\p{Emoji}&&\\p{Extended_Pictographic}])$/v",
+        "/^(?:\\p{Emoji}|\\p{Extended_Pictographic})$/u"
+    ),
+    (
+        "/^\\p{RGI_Emoji}$/v",
+        "/^\\p{Emoji}$/u"
+    ),
+    (
+        "/[\\p{Emoji}--\\p{Emoji_Presentation}](?!\\p{Emoji_Modifier})/gv",
+        "/[\\p{Emoji}](?!\\p{Emoji_Modifier})/gu"
+    ),
+]
 
-data = data.replace(
-    "/[\\p{Emoji}--\\p{Emoji_Presentation}](?!\\p{Emoji_Modifier})/gv",
-    "/[\\p{Emoji}](?!\\p{Emoji_Modifier})/gu"
-)
+changed = 0
+for old, new in replacements:
+    count = data.count(old)
+    if count:
+        data = data.replace(old, new)
+        changed += count
+        print("replaced", count, "of", old[:40])
+
+open(path, "w", encoding="utf-8").write(data)
 
 risky = {
     "v_flag_regex": len(re.findall(r"/[^/\n]{1,80}/[a-z]*v[a-z]*[;,)\]]", data)),
@@ -17,11 +35,9 @@ risky = {
     "Map_groupBy": data.count("Map.groupBy"),
     "Array_fromAsync": data.count("Array.fromAsync"),
     "Promise_withResolvers": data.count("withResolvers"),
-    "regexp_escape": data.count("RegExp.escape"),
-    "using_decl": data.count("using "),
+    "static_block": data.count("static{"),
+    "accessor": data.count("accessor "),
 }
-
-open(path, "w", encoding="utf-8").write(data)
-print("patched", len(original) - len(data), "bytes removed")
+print("total replaced", changed)
 for key, value in risky.items():
     print(key, value)
