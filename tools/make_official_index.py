@@ -24,6 +24,7 @@ product = {
         "workbench.tips.enabled": False,
         "workbench.welcomePage.walkthroughs.openOnInstall": False
     },
+    "additionalBuiltinExtensions": [],
     "extensionsGallery": {
         "serviceUrl": "http://127.0.0.1:8123/native/gallery",
         "itemUrl": "https://open-vsx.org/extension/{publisher}/{name}",
@@ -161,6 +162,15 @@ html = """<!DOCTYPE html>
 </script>
 </html>
 """
+
+product["additionalBuiltinExtensions"] = [
+    {
+        "scheme": "https",
+        "authority": "appassets.androidplatform.net",
+        "path": value.replace("https://appassets.androidplatform.net", "")
+    }
+    for value in additional
+]
 
 html = html.replace("BASE_URL", base)
 html = html.replace("COMMIT", commit)
