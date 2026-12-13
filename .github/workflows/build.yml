@@ -63,6 +63,13 @@ jobs:
           cp -r "$SRC/out/vs" app/src/main/assets/vscode-official/out/
           rm -f app/src/main/assets/vscode-official/out/vs/workbench/workbench.desktop.main.js
           rm -rf app/src/main/assets/vscode-official/out/vs/code/electron-main app/src/main/assets/vscode-official/out/vs/code/electron-utility app/src/main/assets/vscode-official/out/vs/code/electron-sandbox
+          mkdir -p app/src/main/assets/vscode-builtin
+          for d in "$SRC/extensions"/*; do
+            if [ -f "$d/package.json" ] && grep -q '"browser"' "$d/package.json"; then
+              cp -r "$d" app/src/main/assets/vscode-builtin/
+            fi
+          done
+          du -sh app/src/main/assets/vscode-builtin
           du -sh app/src/main/assets/vscode-official/out/vs
           mkdir -p app/src/main/assets/vscode-official/out/vs/workbench
           curl -s --compressed "$BASE/out/vs/workbench/workbench.web.main.internal.js" -o app/src/main/assets/vscode-official/out/vs/workbench/workbench.web.main.internal.js

@@ -40,6 +40,11 @@ if os.path.isdir(directory):
             extensions.append(name)
 
 additional = ["https://appassets.androidplatform.net/assets/vscode-ext/" + name for name in ["android-fs", "android-term", "android-git", "android-lsp", "android-ext"]]
+builtin_dir = "app/src/main/assets/vscode-builtin"
+if os.path.isdir(builtin_dir):
+    for name in sorted(os.listdir(builtin_dir)):
+        if os.path.isdir(os.path.join(builtin_dir, name)):
+            additional.append("https://appassets.androidplatform.net/assets/vscode-builtin/" + name)
 
 html = """<!DOCTYPE html>
 <html lang="zh">
@@ -130,6 +135,15 @@ html = """<!DOCTYPE html>
   const product = PRODUCT_JSON;
   const extra = globalThis.__ANDROID_STORE_EXTENSIONS__ || [];
   const additional = ADDITIONAL_JSON.concat(extra).map(function (value) { return URI.parse(String(value)); });
+  setTimeout(function () {
+    try {
+      var text = (document.body.innerText || '').slice(0, 800).replace(/\s+/g, ' ');
+      console.log('[android-ui] ' + text);
+      console.log('[android-ui] workbench=' + document.querySelectorAll('.monaco-workbench').length);
+    } catch (error) {
+      console.log('[android-ui] probe failed ' + error);
+    }
+  }, 25000);
   try {
     create(document.body, {
       configuration: {
