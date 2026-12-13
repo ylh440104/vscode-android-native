@@ -106,6 +106,9 @@ jobs:
             done
           fi
           rm -rf app/src/main/assets/vscode-official/extensions/*/node_modules
+          for d in app/src/main/assets/vscode-ext/android-*; do
+            cp -r "$d" app/src/main/assets/vscode-official/extensions/
+          done
           python3 tools/make_official_index.py
           du -sh app/src/main/assets/vscode-official
           du -sh app/src/main/assets/vscode-official/extensions

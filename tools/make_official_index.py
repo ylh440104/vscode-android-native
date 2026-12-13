@@ -43,7 +43,7 @@ if os.path.isdir(directory):
         if os.path.isdir(os.path.join(directory, name)):
             extensions.append(name)
 
-additional = ["https://appassets.androidplatform.net/assets/vscode-ext/" + name for name in ["android-fs", "android-term", "android-git", "android-lsp", "android-ext"]]
+additional = []
 builtin_dir = "app/src/main/assets/vscode-builtin"
 if os.path.isdir(builtin_dir):
     for name in sorted(os.listdir(builtin_dir)):
