@@ -143,6 +143,9 @@ class ElectronActivity : ComponentActivity() {
                 if (path.startsWith("/native/")) {
                     return nativeFs.handle(path, url.query)
                 }
+                if (path.startsWith("/assets/vscode-official/extensions/")) {
+                    android.util.Log.i("AssetFetch", path)
+                }
                 val asset = assetLoader.shouldInterceptRequest(url)
                 if (asset != null) {
                     asset.responseHeaders = (asset.responseHeaders ?: emptyMap()) + mapOf(
