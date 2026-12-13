@@ -1,3 +1,4 @@
+const NATIVE_ORIGIN = 'https://appassets.androidplatform.net';
 const vscode = require('vscode');
 
 let nativeConfig = null;
@@ -6,7 +7,7 @@ async function nativeBase() {
   if (nativeConfig) {
     return 'http://127.0.0.1:' + nativeConfig.port;
   }
-  const response = await fetch(self.location.origin + '/native/config', { cache: 'no-store' });
+  const response = await fetch(NATIVE_ORIGIN + '/native/config', { cache: 'no-store' });
   nativeConfig = await response.json();
   return 'http://127.0.0.1:' + nativeConfig.port;
 }
