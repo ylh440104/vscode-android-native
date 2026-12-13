@@ -78,6 +78,9 @@ jobs:
           mkdir -p app/src/main/assets/vscode-official/out/vs/workbench
           curl -s --compressed "$BASE/out/vs/workbench/workbench.web.main.internal.js" -o app/src/main/assets/vscode-official/out/vs/workbench/workbench.web.main.internal.js
           curl -s --compressed "$BASE/out/vs/workbench/workbench.web.main.internal.css" -o app/src/main/assets/vscode-official/out/vs/workbench/workbench.web.main.internal.css
+          mkdir -p app/src/main/assets/vscode-official/out/media
+          curl -s "$BASE/out/media/codicon.ttf" -o app/src/main/assets/vscode-official/out/media/codicon.ttf
+          ls -l app/src/main/assets/vscode-official/out/media/codicon.ttf
           mkdir -p app/src/main/assets/vscode-official/out/vs/workbench/services/keybinding/browser/keyboardLayouts
           curl -s --compressed "$BASE/out/vs/workbench/services/keybinding/browser/keyboardLayouts/layout.contribution.linux.js" -o app/src/main/assets/vscode-official/out/vs/workbench/services/keybinding/browser/keyboardLayouts/layout.contribution.linux.js
           curl -s --compressed "https://main.vscode-cdn.net/nlsmetadata/$C/nls.messages.js" -o app/src/main/assets/vscode-official/nls.messages.js
