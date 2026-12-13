@@ -147,6 +147,7 @@ class ExtensionViewProvider {
             clearInterval(this.timer);
             this.timer = null;
             await this.refresh();
+            await vscode.commands.executeCommand('androidExt.list.focus');
             vscode.window.showInformationMessage('语言扩展安装完成，重新加载窗口后生效');
             return;
           }
