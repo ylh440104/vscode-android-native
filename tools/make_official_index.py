@@ -166,7 +166,7 @@ html = """<!DOCTYPE html>
       var text = (document.body.innerText || '').slice(0, 900).replace(/\s+/g, ' ');
       console.log('[android-ui] ' + text);
     } catch (error) { }
-  }, 40000);
+  }, 47000);
   try {
     create(document.body, {
       configuration: {

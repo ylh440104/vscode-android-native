@@ -461,6 +461,15 @@ function verifySurfaces() {
       console.log('[android-ext] palette failed ' + error);
     }
   }, 35000);
+  setTimeout(async function () {
+    try {
+      await vscode.commands.executeCommand('workbench.action.closeQuickOpen');
+      await vscode.commands.executeCommand('workbench.view.scm');
+      console.log('[android-ext] surface scm');
+    } catch (error) {
+      console.log('[android-ext] scm failed ' + error);
+    }
+  }, 40000);
 }
 
 function activate(context) {
