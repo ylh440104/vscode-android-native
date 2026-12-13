@@ -158,6 +158,17 @@ html = """<!DOCTYPE html>
   const extra = globalThis.__ANDROID_STORE_EXTENSIONS__ || [];
   const additional = ADDITIONAL_JSON.concat(extra).map(function (value) { return URI.parse(String(value)); });
   setTimeout(function () {
+    try {
+      var node = document.getElementById('vscode-workbench-builtin-extensions');
+      var raw = node ? node.getAttribute('data-settings') : '';
+      var parsed = JSON.parse(raw);
+      var ids = parsed.map(function (entry) { return entry.extensionPath; }).slice(0, 8);
+      console.log('[android-ui] builtin count=' + parsed.length + ' sample=' + ids.join(','));
+    } catch (error) {
+      console.log('[android-ui] builtin parse failed ' + error);
+    }
+  }, 15000);
+  setTimeout(function () {
     import(base + '/out/vs/workbench/api/worker/extensionHostWorkerMain.js').then(function () {
       console.log('[android-ui] worker import ok');
     }, function (error) {
