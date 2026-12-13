@@ -17,6 +17,10 @@ replacements = [
         "/[\\p{Emoji}--\\p{Emoji_Presentation}](?!\\p{Emoji_Modifier})/gv",
         "/[\\p{Emoji}](?!\\p{Emoji_Modifier})/gu"
     ),
+    (
+        '"usb; serial; hid; cross-origin-isolated; local-network-access;"',
+        '""'
+    ),
 ]
 
 changed = 0
