@@ -8,7 +8,7 @@
     "vscode": "^1.80.0"
   },
   "activationEvents": [
-    "*",
+    "onStartupFinished",
     "onCommand:androidTerm.create"
   ],
   "main": "./extension.js",

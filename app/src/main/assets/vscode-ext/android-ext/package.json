@@ -11,7 +11,6 @@
     "Other"
   ],
   "activationEvents": [
-    "*",
     "onStartupFinished",
     "onView:androidExt.list",
     "onCommand:androidExt.import",

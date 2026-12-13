@@ -169,7 +169,7 @@ html = """<!DOCTYPE html>
     }
   }, 15000);
   setTimeout(function () {
-    import(base + '/out/vs/workbench/api/worker/extensionHostWorkerMain.js').then(function () {
+    import(globalThis._VSCODE_FILE_ROOT + 'vs/workbench/api/worker/extensionHostWorkerMain.js').then(function () {
       console.log('[android-ui] worker import ok');
     }, function (error) {
       console.log('[android-ui] worker import failed ' + error);
