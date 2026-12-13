@@ -11,9 +11,16 @@ async function nativeBase() {
   return 'http://127.0.0.1:' + nativeConfig.port;
 }
 
-async function listExtensions() {
+async function listInstalled() {
   const base = await nativeBase();
   const response = await fetch(base + '/native/ext/list', { cache: 'no-store' });
+  const data = await response.json();
+  return data.items || [];
+}
+
+async function listAvailable() {
+  const base = await nativeBase();
+  const response = await fetch(base + '/native/ext/available', { cache: 'no-store' });
   const data = await response.json();
   return data.items || [];
 }
@@ -23,9 +30,23 @@ async function requestImport() {
   await fetch(base + '/native/ext/import', { method: 'POST' });
 }
 
+async function downloadExtension(id) {
+  const base = await nativeBase();
+  const response = await fetch(base + '/native/ext/download?id=' + encodeURIComponent(id), { method: 'POST' });
+  return response.json();
+}
+
 async function removeExtension(id) {
   const base = await nativeBase();
   await fetch(base + '/native/ext/remove?id=' + encodeURIComponent(id), { method: 'POST' });
+}
+
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 function nonce() {
@@ -37,8 +58,8 @@ function nonce() {
   return text;
 }
 
-function render(items, unknown) {
-  const rows = items.map(function (item) {
+function installedRows(items) {
+  return items.map(function (item) {
     const languages = (item.languages || []).join(', ');
     return '<div class="row">' +
       '<div class="meta"><div class="name">' + escapeHtml(item.name || item.id) + '</div>' +
@@ -47,54 +68,52 @@ function render(items, unknown) {
       '<button class="ghost" data-remove="' + escapeHtml(item.id) + '">卸载</button>' +
       '</div>';
   }).join('');
-  const empty = '<div class="empty">还没有安装语言扩展。<br/>安装后对应语言会切换到真实语言服务器。</div>';
-  const known = ['go', 'rust', 'cpp'];
-  const missing = known.filter(function (id) {
-    return !items.some(function (item) { return item.id === id; });
-  });
-  const hints = missing.length
-    ? '<div class="hint">可安装: ' + missing.map(function (id) {
-        return '<code>' + id + '-toolchain.zip</code>';
-      }).join(' ') + '</div>'
-    : '';
-  return rows || empty;
 }
 
-function escapeHtml(value) {
-  return String(value == null ? '' : value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+function availableRows(items) {
+  return items.filter(function (item) { return !item.installed; }).map(function (item) {
+    return '<div class="row">' +
+      '<div class="meta"><div class="name">' + escapeHtml(item.name) + '</div>' +
+      '<div class="sub">' + escapeHtml(item.file) + '</div></div>' +
+      '<button class="primary" data-download="' + escapeHtml(item.id) + '">下载安装</button>' +
+      '</div>';
+  }).join('');
 }
 
-function html(items) {
+function html(installed, available) {
   const token = nonce();
-  const body = render(items);
+  const installedBody = installedRows(installed);
+  const availableBody = availableRows(available);
+  const installedSection = '<div class="section">已安装</div>' + (installedBody || '<div class="empty">还没有安装语言扩展</div>');
+  const availableSection = availableBody
+    ? '<div class="section">可安装</div>' + availableBody
+    : '';
   return '<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8" />' +
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'nonce-' + token + '\';" />' +
     '<style>' +
     'body{margin:0;padding:8px;font-family:var(--vscode-font-family);color:var(--vscode-foreground);background:transparent;font-size:12px;}' +
-    '.bar{display:flex;gap:6px;align-items:center;margin-bottom:10px;}' +
+    '.bar{display:flex;gap:6px;margin-bottom:10px;}' +
     '.bar button{flex:1;padding:6px 8px;border:1px solid var(--vscode-button-border,transparent);background:var(--vscode-button-background);color:var(--vscode-button-foreground);border-radius:4px;cursor:pointer;font-size:12px;}' +
     '.bar button.secondary{background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground);flex:0 0 auto;}' +
+    '.section{margin:10px 0 6px;opacity:.6;font-size:11px;letter-spacing:.04em;text-transform:uppercase;}' +
     '.row{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--vscode-panel-border,#333);border-radius:6px;margin-bottom:6px;}' +
     '.meta{flex:1;min-width:0;}' +
     '.name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
     '.sub{opacity:.7;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
     '.ghost{background:transparent;color:var(--vscode-foreground);border:1px solid var(--vscode-panel-border,#444);border-radius:4px;padding:4px 8px;cursor:pointer;font-size:11px;}' +
-    '.empty{opacity:.7;line-height:1.6;padding:12px 4px;}' +
-    '.hint{margin-top:10px;opacity:.6;line-height:1.6;}' +
-    'code{background:var(--vscode-textCodeBlock-background,#2a2a2a);padding:1px 4px;border-radius:3px;}' +
+    '.primary{background:var(--vscode-button-background);color:var(--vscode-button-foreground);border:none;border-radius:4px;padding:5px 10px;cursor:pointer;font-size:11px;}' +
+    '.primary[disabled]{opacity:.5;cursor:default;}' +
+    '.empty{opacity:.7;line-height:1.6;padding:4px 0 8px;}' +
     '</style></head><body>' +
-    '<div class="bar"><button id="import">导入 zip 扩展包</button><button class="secondary" id="refresh">刷新</button></div>' +
-    '<div id="list">' + body + '</div>' +
-    '<div class="hint">扩展包发布在 GitHub Releases 的 toolchains 标签下。</div>' +
+    '<div class="bar"><button id="import">从本地 zip 导入</button><button class="secondary" id="refresh">刷新</button></div>' +
+    installedSection + availableSection +
+    '<div class="empty" style="margin-top:10px">扩展包来自 GitHub Releases 的 toolchains 标签。下载安装一次后即可离线使用。</div>' +
     '<script nonce="' + token + '">' +
     'const api = acquireVsCodeApi();' +
     'document.getElementById("import").addEventListener("click",function(){api.postMessage({command:"import"});});' +
     'document.getElementById("refresh").addEventListener("click",function(){api.postMessage({command:"refresh"});});' +
     'document.querySelectorAll("[data-remove]").forEach(function(node){node.addEventListener("click",function(){api.postMessage({command:"remove",id:node.getAttribute("data-remove")});});});' +
+    'document.querySelectorAll("[data-download]").forEach(function(node){node.addEventListener("click",function(){node.disabled=true;node.textContent="下载中...";api.postMessage({command:"download",id:node.getAttribute("data-download")});});});' +
     '</script></body></html>';
 }
 
@@ -115,6 +134,24 @@ class ExtensionViewProvider {
           this.pollUntilInstalled();
         } catch (error) {
           vscode.window.showErrorMessage('导入失败: ' + error);
+        }
+      } else if (message.command === 'download') {
+        try {
+          await vscode.window.withProgress({
+            location: vscode.ProgressLocation.Notification,
+            title: '正在下载语言扩展...',
+            cancellable: false
+          }, async function () {
+            const result = await downloadExtension(message.id);
+            if (!result || !result.ok) {
+              throw new Error((result && result.error) || 'failed');
+            }
+          });
+          await this.refresh();
+          vscode.window.showInformationMessage('语言扩展安装完成，重新加载窗口后生效');
+        } catch (error) {
+          vscode.window.showErrorMessage('下载失败: ' + error);
+          await this.refresh();
         }
       } else if (message.command === 'remove') {
         try {
@@ -138,7 +175,7 @@ class ExtensionViewProvider {
     const started = Date.now();
     this.timer = setInterval(async () => {
       try {
-        const items = await listExtensions();
+        const items = await listInstalled();
         if (known === null) {
           known = items.map(function (item) { return item.id; }).join(',');
         } else {
@@ -147,7 +184,6 @@ class ExtensionViewProvider {
             clearInterval(this.timer);
             this.timer = null;
             await this.refresh();
-            await vscode.commands.executeCommand('androidExt.list.focus');
             vscode.window.showInformationMessage('语言扩展安装完成，重新加载窗口后生效');
             return;
           }
@@ -168,10 +204,16 @@ class ExtensionViewProvider {
       return;
     }
     try {
-      const items = await listExtensions();
-      this.view.webview.html = html(items);
+      const installed = await listInstalled();
+      let available = [];
+      try {
+        available = await listAvailable();
+      } catch (error) {
+        available = [];
+      }
+      this.view.webview.html = html(installed, available);
     } catch (error) {
-      this.view.webview.html = html([]);
+      this.view.webview.html = html([], []);
     }
   }
 }

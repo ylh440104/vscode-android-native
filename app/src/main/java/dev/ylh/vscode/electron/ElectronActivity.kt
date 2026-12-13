@@ -70,13 +70,15 @@ class ElectronActivity : ComponentActivity() {
                 file.inputStream().use { stream -> toolchains.install(stream) }
             }
         }
+        val catalog = ExtensionCatalog(toolchains, cacheDir)
         val httpServer = NativeHttpServer(
             workspaceRoot,
             nativeFs,
             applicationInfo.nativeLibraryDir,
             toolchains,
             importPicker,
-            installFromPath
+            installFromPath,
+            catalog
         )
         httpServer.start()
         nativePort = httpServer.port

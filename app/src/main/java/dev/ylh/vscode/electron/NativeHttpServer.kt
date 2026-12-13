@@ -17,7 +17,8 @@ class NativeHttpServer(
     libraryDir: String = "",
     private val toolchains: ToolchainManager? = null,
     private val requestImport: (() -> Unit)? = null,
-    private val installFromPath: ((String) -> JSONObject)? = null
+    private val installFromPath: ((String) -> JSONObject)? = null,
+    private val catalog: ExtensionCatalog? = null
 ) {
 
     private val lsp = LspServer(root)
@@ -81,6 +82,8 @@ class NativeHttpServer(
                     path == "/native/ext/list" -> extensionList()
                     path == "/native/ext/import" -> importExtension(params)
                     path == "/native/ext/remove" -> removeExtension(params)
+                    path == "/native/ext/available" -> extensionAvailable()
+                    path == "/native/ext/download" -> extensionDownload(params)
                     else -> delegate(path, uri?.rawQuery)
                 }
                 val header = "HTTP/1.1 " + response.status + " OK\r\n" +
@@ -103,6 +106,18 @@ class NativeHttpServer(
     private fun extensionList(): Payload {
         val items = toolchains?.list() ?: JSONArray()
         return Payload(200, "application/json", JSONObject().put("items", items).toString().toByteArray())
+    }
+
+    private fun extensionAvailable(): Payload {
+        val items = catalog?.available() ?: JSONArray()
+        return Payload(200, "application/json", JSONObject().put("items", items).toString().toByteArray())
+    }
+
+    private fun extensionDownload(params: Map<String, String>): Payload {
+        val id = params["id"] ?: return Payload(400, "application/json", "{\"error\":\"missing id\"}".toByteArray())
+        val downloader = catalog
+            ?: return Payload(200, "application/json", "{\"ok\":false,\"error\":\"unavailable\"}".toByteArray())
+        return Payload(200, "application/json", downloader.download(id).toString().toByteArray())
     }
 
     private fun importExtension(params: Map<String, String>): Payload {
