@@ -123,12 +123,14 @@ class NativeHttpServer(
     }
 
     private fun galleryQuery(body: ByteArray): Payload {
+        android.util.Log.i("Gallery", "query " + String(body, Charsets.UTF_8).take(200))
         val proxy = gallery ?: return Payload(200, "application/json", "{\"results\":[]}".toByteArray())
         val result = proxy.query(String(body, Charsets.UTF_8))
         return Payload(200, "application/json", result.toByteArray())
     }
 
     private fun galleryResource(path: String, body: ByteArray): Payload {
+        android.util.Log.i("Gallery", "get " + path)
         val proxy = gallery ?: return Payload(404, "application/json", ByteArray(0))
         val parts = path.removePrefix("/native/gallery/").split("/").filter { it.isNotEmpty() }
         if (parts.size < 2) {
