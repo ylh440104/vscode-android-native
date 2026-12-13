@@ -160,6 +160,7 @@ html = """<!DOCTYPE html>
       locale = language.indexOf("tw") >= 0 || language.indexOf("hk") >= 0 || language.indexOf("mo") >= 0 ? "zh-tw" : "zh-cn";
     }
     var source = locale === "en" ? "nls.messages.js" : "nls.messages." + locale + ".js";
+    console.log("[android-i18n] locale=" + locale + " source=" + source);
     document.write("<script src=\"" + source + "\"><" + "/script>");
   })();
 </script>
@@ -171,6 +172,11 @@ html = """<!DOCTYPE html>
   const product = PRODUCT_JSON;
   const extra = globalThis.__ANDROID_STORE_EXTENSIONS__ || [];
   const additional = ADDITIONAL_JSON.concat(extra).map(function (value) { return URI.parse(String(value)); });
+  setTimeout(function () {
+    try {
+      console.log("[android-i18n] text=" + (document.body.innerText || "").slice(0, 260).replace(/\s+/g, " "));
+    } catch (error) { }
+  }, 32000);
   try {
     create(document.body, {
       configuration: {
