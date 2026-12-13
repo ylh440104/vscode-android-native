@@ -164,6 +164,11 @@ html = """<!DOCTYPE html>
         configurationDefaults: product.configurationDefaults || {},
         initialColorScheme: "dark",
         developmentOptions: {}
+      },
+      workspaceProvider: {
+        workspace: { folderUri: URI.parse("android:/") },
+        trusted: true,
+        open: function () { return Promise.resolve(true); }
       }
     });
   } catch (error) {
