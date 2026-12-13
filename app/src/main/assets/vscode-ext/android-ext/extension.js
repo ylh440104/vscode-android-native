@@ -410,8 +410,26 @@ class ExtensionViewProvider {
   }
 }
 
+async function applyTheme() {
+  try {
+    const windowConfig = vscode.workspace.getConfiguration('window');
+    if (windowConfig.get('autoDetectColorScheme')) {
+      await windowConfig.update('autoDetectColorScheme', false, vscode.ConfigurationTarget.Global);
+    }
+    const workbench = vscode.workspace.getConfiguration('workbench');
+    const current = String(workbench.get('colorTheme') || '');
+    if (current.toLowerCase().indexOf('dark') < 0) {
+      await workbench.update('colorTheme', 'Dark Modern', vscode.ConfigurationTarget.Global);
+      console.log('[android-ext] theme set to Dark Modern');
+    }
+  } catch (error) {
+    console.log('[android-ext] theme update failed ' + error);
+  }
+}
+
 function activate(context) {
   console.log('[android-ext] ready');
+  applyTheme();
 
   const provider = new ExtensionViewProvider(context);
   context.subscriptions.push(
