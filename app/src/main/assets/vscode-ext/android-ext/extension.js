@@ -220,8 +220,15 @@ class ExtensionViewProvider {
 
 function activate(context) {
   console.log('[android-ext] ready');
-  setTimeout(function () {
-    vscode.commands.executeCommand('workbench.extensions.search', 'python').then(null, function () {});
+  setTimeout(async function () {
+    try {
+      await vscode.commands.executeCommand('workbench.view.extensions');
+      console.log('[android-ext] extensions view opened');
+      await vscode.commands.executeCommand('workbench.extensions.search', 'python');
+      console.log('[android-ext] extensions search issued');
+    } catch (error) {
+      console.log('[android-ext] extensions search failed ' + error);
+    }
   }, 12000);
   const provider = new ExtensionViewProvider(context);
   context.subscriptions.push(
