@@ -114,7 +114,14 @@ class ElectronActivity : ComponentActivity() {
                     val id = rest.substringBefore('/')
                     val relative = rest.substringAfter('/', "")
                     val file = store.file(id, relative)
-                        ?: return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
+                        ?: return WebResourceResponse(
+                            "text/plain",
+                            "utf-8",
+                            404,
+                            "Not Found",
+                            mapOf("Cache-Control" to "no-store"),
+                            java.io.ByteArrayInputStream(ByteArray(0))
+                        )
                     val mime = when {
                         relative.endsWith(".js") -> "application/javascript"
                         relative.endsWith(".json") -> "application/json"
