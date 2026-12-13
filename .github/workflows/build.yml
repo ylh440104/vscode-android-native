@@ -109,6 +109,8 @@ jobs:
             done
           fi
           rm -rf app/src/main/assets/vscode-official/extensions/*/node_modules
+          rm -rf app/src/main/assets/vscode-official/extensions/copilot
+          rm -rf app/src/main/assets/vscode-official/extensions/copilot-chat
           for d in app/src/main/assets/vscode-ext/android-*; do
             cp -r "$d" app/src/main/assets/vscode-official/extensions/
           done
