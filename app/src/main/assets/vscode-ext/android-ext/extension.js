@@ -411,19 +411,7 @@ class ExtensionViewProvider {
 
 function activate(context) {
   console.log('[android-ext] ready');
-  setTimeout(async function () {
-    try {
-      const results = await storeSearch('yaml');
-      console.log('[android-ext] market search count=' + results.length + ' first=' + (results[0] ? results[0].publisher + '.' + results[0].name + '@' + results[0].version : 'none'));
-      if (results.length) {
-        const first = results[0];
-        const install = await storeInstall(first.publisher, first.name, first.version);
-        console.log('[android-ext] market install ' + JSON.stringify(install));
-      }
-    } catch (error) {
-      console.log('[android-ext] market test failed ' + error);
-    }
-  }, 14000);
+
   const provider = new ExtensionViewProvider(context);
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider('androidExt.list', provider, { webviewOptions: { retainContextWhenHidden: true } })
