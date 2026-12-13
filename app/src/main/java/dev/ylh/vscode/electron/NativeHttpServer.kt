@@ -18,7 +18,8 @@ class NativeHttpServer(
     private val toolchains: ToolchainManager? = null,
     private val requestImport: (() -> Unit)? = null,
     private val installFromPath: ((String) -> JSONObject)? = null,
-    private val catalog: ExtensionCatalog? = null
+    private val catalog: ExtensionCatalog? = null,
+    private val gallery: GalleryProxy? = null
 ) {
 
     private val lsp = LspServer(root)
@@ -69,6 +70,16 @@ class NativeHttpServer(
                     }
                 }
                 val body = readBody(input, contentLength)
+                if (method == "OPTIONS") {
+                    val preflight = "HTTP/1.1 204 No Content\r\n" +
+                        "Access-Control-Allow-Origin: *\r\n" +
+                        "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n" +
+                        "Access-Control-Allow-Headers: *\r\n" +
+                        "Access-Control-Max-Age: 86400\r\n" +
+                        "Content-Length: 0\r\n\r\n"
+                    connection.getOutputStream().use { it.write(preflight.toByteArray()) }
+                    return@use
+                }
                 val uri = runCatching { URI("http://127.0.0.1" + target) }.getOrNull()
                 val path = uri?.path ?: ""
                 val params = parseQuery(uri?.rawQuery)
@@ -83,6 +94,9 @@ class NativeHttpServer(
                     path == "/native/ext/import" -> importExtension(params)
                     path == "/native/ext/remove" -> removeExtension(params)
                     path == "/native/ext/available" -> extensionAvailable()
+                    path == "/native/gallery" -> galleryQuery(body)
+                    path.startsWith("/native/gallery/") -> galleryResource(path, body)
+                    path.startsWith("/native/unpkg/") -> galleryUnpack(path)
                     path == "/native/ext/download" -> extensionDownload(params)
                     else -> delegate(path, uri?.rawQuery)
                 }
@@ -106,6 +120,64 @@ class NativeHttpServer(
     private fun extensionList(): Payload {
         val items = toolchains?.list() ?: JSONArray()
         return Payload(200, "application/json", JSONObject().put("items", items).toString().toByteArray())
+    }
+
+    private fun galleryQuery(body: ByteArray): Payload {
+        val proxy = gallery ?: return Payload(200, "application/json", "{\"results\":[]}".toByteArray())
+        val result = proxy.query(String(body, Charsets.UTF_8))
+        return Payload(200, "application/json", result.toByteArray())
+    }
+
+    private fun galleryResource(path: String, body: ByteArray): Payload {
+        val proxy = gallery ?: return Payload(404, "application/json", ByteArray(0))
+        val parts = path.removePrefix("/native/gallery/").split("/").filter { it.isNotEmpty() }
+        if (parts.size < 2) {
+            return Payload(404, "application/json", ByteArray(0))
+        }
+        val publisher = parts[0]
+        val name = parts[1]
+        if (parts.size == 2) {
+            val details = proxy.details(publisher, name) ?: return Payload(404, "application/json", ByteArray(0))
+            return Payload(200, "application/json", details.toByteArray())
+        }
+        if (parts.size == 3 && parts[2] == "versions") {
+            val versions = proxy.versions(publisher, name) ?: return Payload(404, "application/json", ByteArray(0))
+            return Payload(200, "application/json", versions.toByteArray())
+        }
+        if (parts.size >= 3) {
+            val asset = parts[2]
+            if (asset == "Microsoft.VisualStudio.Services.VSIXPackage") {
+                val bytes = proxy.download(publisher, name, "latest")
+                    ?: return Payload(404, "application/json", ByteArray(0))
+                return Payload(200, "application/octet-stream", bytes)
+            }
+        }
+        return Payload(404, "application/json", ByteArray(0))
+    }
+
+    private fun galleryUnpack(path: String): Payload {
+        val proxy = gallery ?: return Payload(404, "application/json", ByteArray(0))
+        val parts = path.removePrefix("/native/unpkg/").split("/")
+        if (parts.size < 4) {
+            return Payload(404, "application/json", ByteArray(0))
+        }
+        val publisher = parts[0]
+        val name = parts[1]
+        val version = parts[2]
+        val relative = parts.drop(3).joinToString("/")
+        val bytes = proxy.unpack(publisher, name, version, relative)
+            ?: return Payload(404, "application/json", ByteArray(0))
+        val mime = when {
+            relative.endsWith(".js") -> "application/javascript"
+            relative.endsWith(".json") -> "application/json"
+            relative.endsWith(".css") -> "text/css"
+            relative.endsWith(".html") -> "text/html"
+            relative.endsWith(".svg") -> "image/svg+xml"
+            relative.endsWith(".png") -> "image/png"
+            relative.endsWith(".md") -> "text/markdown"
+            else -> "text/plain"
+        }
+        return Payload(200, mime, bytes)
     }
 
     private fun extensionAvailable(): Payload {

@@ -23,9 +23,10 @@ product = {
         "workbench.welcomePage.walkthroughs.openOnInstall": False
     },
     "extensionsGallery": {
-        "serviceUrl": "https://open-vsx.org/vscode/gallery",
-        "itemUrl": "https://open-vsx.org/vscode/item",
-        "resourceUrlTemplate": "https://open-vsx.org/vscode/unpkg/{publisher}/{name}/{version}/{path}"
+        "serviceUrl": "http://127.0.0.1:8123/native/gallery",
+        "itemUrl": "https://open-vsx.org/extension/{publisher}/{name}",
+        "publisherUrl": "https://open-vsx.org/publisher/{publisher}",
+        "resourceUrlTemplate": "http://127.0.0.1:8123/native/unpkg/{publisher}/{name}/{version}/{path}"
     },
     "folderUri": {
         "scheme": "android",

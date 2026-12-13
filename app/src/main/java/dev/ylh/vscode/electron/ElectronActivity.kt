@@ -71,6 +71,7 @@ class ElectronActivity : ComponentActivity() {
             }
         }
         val catalog = ExtensionCatalog(toolchains, cacheDir)
+        val gallery = GalleryProxy(cacheDir)
         val httpServer = NativeHttpServer(
             workspaceRoot,
             nativeFs,
@@ -78,7 +79,8 @@ class ElectronActivity : ComponentActivity() {
             toolchains,
             importPicker,
             installFromPath,
-            catalog
+            catalog,
+            gallery
         )
         httpServer.start()
         nativePort = httpServer.port
