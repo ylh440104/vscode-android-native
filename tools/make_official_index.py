@@ -158,33 +158,6 @@ html = """<!DOCTYPE html>
   const product = PRODUCT_JSON;
   const extra = globalThis.__ANDROID_STORE_EXTENSIONS__ || [];
   const additional = ADDITIONAL_JSON.concat(extra).map(function (value) { return URI.parse(String(value)); });
-  setTimeout(function () {
-    try {
-      var node = document.getElementById('vscode-workbench-builtin-extensions');
-      var raw = node ? node.getAttribute('data-settings') : '';
-      var parsed = JSON.parse(raw);
-      var ids = parsed.map(function (entry) { return entry.extensionPath; }).slice(0, 8);
-      console.log('[android-ui] builtin count=' + parsed.length + ' sample=' + ids.join(','));
-    } catch (error) {
-      console.log('[android-ui] builtin parse failed ' + error);
-    }
-  }, 15000);
-  setTimeout(function () {
-    import(globalThis._VSCODE_FILE_ROOT + 'vs/workbench/api/worker/extensionHostWorkerMain.js').then(function () {
-      console.log('[android-ui] worker import ok');
-    }, function (error) {
-      console.log('[android-ui] worker import failed ' + error);
-    });
-  }, 20000);
-  setTimeout(function () {
-    try {
-      var text = (document.body.innerText || '').slice(0, 800).replace(/\s+/g, ' ');
-      console.log('[android-ui] ' + text);
-      console.log('[android-ui] workbench=' + document.querySelectorAll('.monaco-workbench').length);
-    } catch (error) {
-      console.log('[android-ui] probe failed ' + error);
-    }
-  }, 25000);
   try {
     create(document.body, {
       configuration: {
