@@ -50,6 +50,18 @@ jobs:
           python3 tools/make_index.py
           du -sh app/src/main/assets/vscode
 
+      - name: Fetch official vscode web build
+        run: |
+          C=c1c08d4bc39acf595a956a93846b9cd257d466af
+          BASE=https://main.vscode-cdn.net/stable/$C
+          mkdir -p app/src/main/assets/vscode-official/out/vs/workbench
+          curl -s --compressed "$BASE/out/vs/workbench/workbench.web.main.internal.js" -o app/src/main/assets/vscode-official/out/vs/workbench/workbench.web.main.internal.js
+          curl -s --compressed "$BASE/out/vs/workbench/workbench.web.main.internal.css" -o app/src/main/assets/vscode-official/out/vs/workbench/workbench.web.main.internal.css
+          curl -s --compressed "https://main.vscode-cdn.net/nlsmetadata/$C/nls.messages.js" -o app/src/main/assets/vscode-official/nls.messages.js
+          python3 tools/make_official_index.py
+          ls -lh app/src/main/assets/vscode-official/out/vs/workbench/
+          du -sh app/src/main/assets/vscode-official
+
       - name: Build gopls for android arm64
         continue-on-error: true
         timeout-minutes: 25

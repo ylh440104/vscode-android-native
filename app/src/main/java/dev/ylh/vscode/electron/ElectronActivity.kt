@@ -134,8 +134,9 @@ class ElectronActivity : ComponentActivity() {
                     }
                     return WebResourceResponse(mime, "utf-8", file.inputStream())
                 }
-                if (path == "/assets/vscode/index.html") {
-                    val html = assets.open("vscode/index.html").use { it.readBytes().toString(Charsets.UTF_8) }
+                if (path == "/assets/vscode-official/index.html" || path == "/assets/vscode/index.html") {
+                    val assetPath = if (path.startsWith("/assets/vscode-official")) "vscode-official/index.html" else "vscode/index.html"
+                    val html = assets.open(assetPath).use { it.readBytes().toString(Charsets.UTF_8) }
                     val injected = injectStoreExtensions(html, store)
                     return WebResourceResponse("text/html", "utf-8", java.io.ByteArrayInputStream(injected.toByteArray()))
                 }
@@ -148,7 +149,13 @@ class ElectronActivity : ComponentActivity() {
         webView.webChromeClient = WebChromeClient()
         webView.addJavascriptInterface(ElectronBridge(this, webView), "ElectronNative")
         setContentView(webView)
-        webView.loadUrl("https://appassets.androidplatform.net/assets/vscode/index.html")
+        val officialIndex = runCatching { assets.list("vscode-official")?.contains("index.html") == true }.getOrDefault(false)
+        val entry = if (officialIndex) {
+            "https://appassets.androidplatform.net/assets/vscode-official/index.html"
+        } else {
+            "https://appassets.androidplatform.net/assets/vscode/index.html"
+        }
+        webView.loadUrl(entry)
     }
 
     private fun injectStoreExtensions(html: String, store: StoreManager): String {
@@ -169,6 +176,13 @@ class ElectronActivity : ComponentActivity() {
         }
         if (builder.isEmpty()) {
             return html
+        }
+        val officialMarker = "globalThis.__ANDROID_STORE_EXTENSIONS__ = ["
+        val officialPosition = html.indexOf(officialMarker)
+        if (officialPosition >= 0) {
+            val insert = officialPosition + officialMarker.length
+            val payload = builder.toString().removeSuffix(",")
+            return html.substring(0, insert) + payload + html.substring(insert)
         }
         val marker = "\"additionalBuiltinExtensions\": ["
         val position = html.indexOf(marker)
