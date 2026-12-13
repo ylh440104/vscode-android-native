@@ -79,7 +79,17 @@
   }
 })();
 </script>
-<script src="nls.messages.js"></script>
+<script>
+  (function () {
+    var language = (navigator.language || "en").toLowerCase();
+    var locale = "en";
+    if (language.indexOf("zh") === 0) {
+      locale = language.indexOf("tw") >= 0 || language.indexOf("hk") >= 0 || language.indexOf("mo") >= 0 ? "zh-tw" : "zh-cn";
+    }
+    var source = locale === "en" ? "nls.messages.js" : "nls.messages." + locale + ".js";
+    document.write("<script src="" + source + ""><" + "/script>");
+  })();
+</script>
 <script>
   globalThis.__ANDROID_STORE_EXTENSIONS__ = [];
 </script>

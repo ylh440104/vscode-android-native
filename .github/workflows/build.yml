@@ -84,6 +84,8 @@ jobs:
           mkdir -p app/src/main/assets/vscode-official/out/vs/workbench/services/keybinding/browser/keyboardLayouts
           curl -s --compressed "$BASE/out/vs/workbench/services/keybinding/browser/keyboardLayouts/layout.contribution.linux.js" -o app/src/main/assets/vscode-official/out/vs/workbench/services/keybinding/browser/keyboardLayouts/layout.contribution.linux.js
           curl -s --compressed "https://main.vscode-cdn.net/nlsmetadata/$C/nls.messages.js" -o app/src/main/assets/vscode-official/nls.messages.js
+          curl -s --compressed "https://www.vscode-unpkg.net/nls/$C/1.150.0/zh-cn/nls.messages.js" -o app/src/main/assets/vscode-official/nls.messages.zh-cn.js
+          curl -s --compressed "https://www.vscode-unpkg.net/nls/$C/1.150.0/zh-tw/nls.messages.js" -o app/src/main/assets/vscode-official/nls.messages.zh-tw.js
           mkdir -p app/src/main/assets/vscode-official/node_modules/tas-client/dist
           mkdir -p app/src/main/assets/vscode-official/node_modules/vscode-oniguruma/release
           mkdir -p app/src/main/assets/vscode-official/node_modules/vscode-textmate/release
