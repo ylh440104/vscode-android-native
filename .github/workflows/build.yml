@@ -115,7 +115,6 @@ jobs:
           rm -rf app/src/main/assets/vscode-official/extensions/github-authentication
           rm -rf app/src/main/assets/vscode-official/extensions/microsoft-authentication
           rm -rf app/src/main/assets/vscode-official/extensions/TypeScriptTeam.jsts-chat-features
-          rm -rf app/src/main/assets/vscode-official/extensions/android-lsp
           for d in app/src/main/assets/vscode-ext/android-*; do
             cp -r "$d" app/src/main/assets/vscode-official/extensions/
           done
