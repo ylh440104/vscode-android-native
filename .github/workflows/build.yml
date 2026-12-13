@@ -86,6 +86,7 @@ jobs:
           curl -s --compressed "https://main.vscode-cdn.net/nlsmetadata/$C/nls.messages.js" -o app/src/main/assets/vscode-official/nls.messages.js
           mkdir -p app/src/main/assets/vscode-official/node_modules/tas-client/dist
           mkdir -p app/src/main/assets/vscode-official/node_modules/vscode-oniguruma/release
+          mkdir -p app/src/main/assets/vscode-official/node_modules/vscode-textmate/release
           mkdir -p app/src/main/assets/vscode-official/node_modules/jschardet/dist
           mkdir -p app/src/main/assets/vscode-official/node_modules/iconv-lite/lib
           mkdir -p app/src/main/assets/vscode-official/out/vs/workbench/api/worker
@@ -93,7 +94,9 @@ jobs:
           curl -s --compressed "$BASE/node_modules/jschardet/dist/jschardet.min.js" -o app/src/main/assets/vscode-official/node_modules/jschardet/dist/jschardet.min.js
           curl -s --compressed "$BASE/node_modules/iconv-lite/lib/iconv-lite-umd.js" -o app/src/main/assets/vscode-official/node_modules/iconv-lite/lib/iconv-lite-umd.js
           curl -s --compressed "$BASE/node_modules/tas-client/dist/tas-client.min.js" -o app/src/main/assets/vscode-official/node_modules/tas-client/dist/tas-client.min.js
-          curl -s "$BASE/node_modules/vscode-oniguruma/release/onig.wasm" -o app/src/main/assets/vscode-official/node_modules/vscode-oniguruma/release/onig.wasm
+          curl -s --compressed "$BASE/node_modules/vscode-oniguruma/release/main.js" -o app/src/main/assets/vscode-official/node_modules/vscode-oniguruma/release/main.js
+          curl -s --compressed "$BASE/node_modules/vscode-textmate/release/main.js" -o app/src/main/assets/vscode-official/node_modules/vscode-textmate/release/main.js
+          curl -s --compressed "$BASE/node_modules/vscode-oniguruma/release/onig.wasm" -o app/src/main/assets/vscode-official/node_modules/vscode-oniguruma/release/onig.wasm
           curl -s --compressed "$BASE/out/vs/workbench/api/worker/extensionHostWorkerMain.js" -o app/src/main/assets/vscode-official/out/vs/workbench/api/worker/extensionHostWorkerMain.js
           curl -s --compressed "$BASE/out/vs/workbench/services/textMate/browser/backgroundTokenization/worker/textMateTokenizationWorker.workerMain.js" -o app/src/main/assets/vscode-official/out/vs/workbench/services/textMate/browser/backgroundTokenization/worker/textMateTokenizationWorker.workerMain.js
           for js in $(find app/src/main/assets/vscode-official -name "*.js"); do

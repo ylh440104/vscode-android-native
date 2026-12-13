@@ -25,14 +25,6 @@ replacements = [
         ".then(e=>{o(e)},e=>{Ne(e),console.error(e)})",
         ".then(e=>{o(e)},e=>{})"
     ),
-    (
-        "function Mi(s=null,o=!1){if(!s)return d(119,null);",
-        "function Mi(s=null,o=!1){if(!s||!s.message&&!s.stack){try{console.log('[diag] unexpected ' + String(s) + ' ' + new Error().stack)}catch(e){}}if(!s)return d(119,null);"
-    ),
-    (
-        "return s.stack?BAo(s,o):s.message?s.message:d(119,null)",
-        "return s.stack?BAo(s,o):s.message?s.message:(console.log('[diag] no message ' + String(s) + ' ' + new Error().stack),d(119,null))"
-    ),
 ]
 
 changed = 0
