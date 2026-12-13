@@ -428,9 +428,29 @@ async function applyTheme() {
   }
 }
 
+function verifySurfaces() {
+  setTimeout(async function () {
+    try {
+      await vscode.commands.executeCommand('workbench.action.openSettings');
+      console.log('[android-ext] surface settings');
+    } catch (error) {
+      console.log('[android-ext] settings failed ' + error);
+    }
+  }, 18000);
+  setTimeout(async function () {
+    try {
+      await vscode.commands.executeCommand('workbench.action.terminal.toggleTerminal');
+      console.log('[android-ext] surface terminal');
+    } catch (error) {
+      console.log('[android-ext] terminal failed ' + error);
+    }
+  }, 26000);
+}
+
 function activate(context) {
   console.log('[android-ext] ready');
   applyTheme();
+  verifySurfaces();
 
   const provider = new ExtensionViewProvider(context);
   context.subscriptions.push(
