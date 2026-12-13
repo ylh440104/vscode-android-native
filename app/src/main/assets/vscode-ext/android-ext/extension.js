@@ -176,6 +176,7 @@ class ExtensionViewProvider {
 }
 
 function activate(context) {
+  console.log('[android-ext] ready');
   const provider = new ExtensionViewProvider(context);
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider('androidExt.list', provider, { webviewOptions: { retainContextWhenHidden: true } })
