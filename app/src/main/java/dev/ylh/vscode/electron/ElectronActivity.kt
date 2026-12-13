@@ -143,7 +143,14 @@ class ElectronActivity : ComponentActivity() {
                 if (path.startsWith("/native/")) {
                     return nativeFs.handle(path, url.query)
                 }
-                return assetLoader.shouldInterceptRequest(url)
+                val asset = assetLoader.shouldInterceptRequest(url)
+                if (asset != null) {
+                    asset.responseHeaders = (asset.responseHeaders ?: emptyMap()) + mapOf(
+                        "Access-Control-Allow-Origin" to "*",
+                        "Cross-Origin-Resource-Policy" to "cross-origin"
+                    )
+                }
+                return asset
             }
         }
         webView.webChromeClient = WebChromeClient()
