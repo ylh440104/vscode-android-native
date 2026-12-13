@@ -120,6 +120,7 @@ jobs:
           curl -s --compressed "$BASE/extensions/git-base/dist/browser/extension.js" -o app/src/main/assets/vscode-official/extensions/git-base/dist/browser/extension.js
           curl -s --compressed "$BASE/extensions/github-authentication/dist/browser/extension.js" -o app/src/main/assets/vscode-official/extensions/github-authentication/dist/browser/extension.js
           curl -s --compressed "$BASE/extensions/merge-conflict/dist/browser/mergeConflictMain.js" -o app/src/main/assets/vscode-official/extensions/merge-conflict/dist/browser/mergeConflictMain.js
+          python3 tools/fetch_builtin_web.py app/src/main/assets/vscode-official/extensions
           python3 tools/patch_builtins.py app/src/main/assets/vscode-official/out/vs/workbench/workbench.web.main.internal.js app/src/main/assets/vscode-official/extensions android-
           python3 tools/make_official_index.py
           du -sh app/src/main/assets/vscode-official
