@@ -16,6 +16,9 @@ product = {
     "builtInExtensions": [],
     "configurationDefaults": {
         "workbench.colorTheme": "Dark Modern",
+        "chat.disableAIFeatures": True,
+        "chat.agent.enabled": False,
+        "chat.editor.enabled": False,
         "telemetry.telemetryLevel": "off",
         "update.mode": "none",
         "extensions.autoUpdate": False,
