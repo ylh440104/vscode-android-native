@@ -418,6 +418,7 @@ async function applyTheme() {
     }
     const workbench = vscode.workspace.getConfiguration('workbench');
     const current = String(workbench.get('colorTheme') || '');
+    console.log('[android-ext] theme current=' + current + ' active=' + vscode.window.activeColorTheme.kind);
     if (current.toLowerCase().indexOf('dark') < 0) {
       await workbench.update('colorTheme', 'Dark Modern', vscode.ConfigurationTarget.Global);
       console.log('[android-ext] theme set to Dark Modern');
