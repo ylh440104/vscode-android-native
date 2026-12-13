@@ -15,13 +15,14 @@ product = {
     "enableTelemetry": False,
     "builtInExtensions": [],
     "configurationDefaults": {
-        "workbench.colorTheme": "Default Dark Modern",
+        "workbench.colorTheme": "Dark Modern",
         "telemetry.telemetryLevel": "off",
         "update.mode": "none",
         "extensions.autoUpdate": False,
         "extensions.autoCheckUpdates": False,
         "workbench.startupEditor": "none",
         "workbench.tips.enabled": False,
+        "window.autoDetectColorScheme": False,
         "workbench.welcomePage.walkthroughs.openOnInstall": False
     },
     "additionalBuiltinExtensions": [],
