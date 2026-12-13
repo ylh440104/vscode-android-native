@@ -37,9 +37,18 @@ class StoreManager(private val root: File, private val cacheDir: File) {
 
     fun install(publisher: String, name: String, version: String): JSONObject {
         val id = publisher + "." + name
-        val vsix = File(cacheDir, "store/" + id + "-" + version + ".vsix")
+        var resolved = version
+        var downloadUrl = ""
+        if (version == "latest" || version.isEmpty()) {
+            val detail = fetchJson(api + "/" + publisher + "/" + name)
+                ?: return JSONObject().put("ok", false).put("error", "extension not found")
+            resolved = detail.optString("version")
+            downloadUrl = detail.optJSONObject("files")?.optString("download") ?: ""
+        }
+        val vsix = File(cacheDir, "store/" + id + "-" + resolved + ".vsix")
         if (!vsix.exists() || vsix.length() == 0L) {
-            val url = api + "/" + publisher + "/" + name + "/" + version + "/file/" + id + "-" + version + ".vsix"
+            val url = if (downloadUrl.isNotEmpty()) downloadUrl else
+                api + "/" + publisher + "/" + name + "/" + resolved + "/file/" + id + "-" + resolved + ".vsix"
             val bytes = fetchBytes(url) ?: return JSONObject().put("ok", false).put("error", "download failed")
             vsix.parentFile?.mkdirs()
             vsix.writeBytes(bytes)
@@ -71,7 +80,7 @@ class StoreManager(private val root: File, private val cacheDir: File) {
             target.deleteRecursively()
             return JSONObject().put("ok", false).put("error", "invalid extension package")
         }
-        return JSONObject().put("ok", true).put("id", id).put("version", version)
+        return JSONObject().put("ok", true).put("id", id).put("version", resolved)
     }
 
     fun list(): JSONArray {
