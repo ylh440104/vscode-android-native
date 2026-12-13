@@ -25,6 +25,9 @@ product = {
         "workbench.welcomePage.walkthroughs.openOnInstall": False
     },
     "additionalBuiltinExtensions": [],
+    "webEndpointUrl": base,
+    "webEndpointUrlTemplate": base,
+    "webviewContentExternalBaseUrlTemplate": base + "/out/vs/workbench/contrib/webview/browser/pre/",
     "extensionsGallery": {
         "serviceUrl": "http://127.0.0.1:8123/native/gallery",
         "itemUrl": "https://open-vsx.org/extension/{publisher}/{name}",
