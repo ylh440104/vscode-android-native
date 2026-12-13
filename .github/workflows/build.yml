@@ -109,6 +109,7 @@ jobs:
           for d in app/src/main/assets/vscode-ext/android-*; do
             cp -r "$d" app/src/main/assets/vscode-official/extensions/
           done
+          python3 tools/patch_builtins.py app/src/main/assets/vscode-official/out/vs/workbench/workbench.web.main.internal.js app/src/main/assets/vscode-official/extensions android-
           python3 tools/make_official_index.py
           du -sh app/src/main/assets/vscode-official
           du -sh app/src/main/assets/vscode-official/extensions
