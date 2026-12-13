@@ -445,6 +445,22 @@ function verifySurfaces() {
       console.log('[android-ext] terminal failed ' + error);
     }
   }, 26000);
+  setTimeout(async function () {
+    try {
+      await vscode.commands.executeCommand('workbench.action.findInFiles');
+      console.log('[android-ext] surface search');
+    } catch (error) {
+      console.log('[android-ext] search failed ' + error);
+    }
+  }, 30000);
+  setTimeout(async function () {
+    try {
+      await vscode.commands.executeCommand('workbench.action.showCommands');
+      console.log('[android-ext] surface palette');
+    } catch (error) {
+      console.log('[android-ext] palette failed ' + error);
+    }
+  }, 35000);
 }
 
 function activate(context) {
