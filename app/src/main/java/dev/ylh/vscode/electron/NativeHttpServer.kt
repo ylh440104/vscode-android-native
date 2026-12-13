@@ -99,6 +99,7 @@ class NativeHttpServer(
                     path == "/native/store/install" -> storeInstall(params)
                     path == "/native/store/list" -> storeList()
                     path == "/native/store/remove" -> storeRemove(params)
+                    path == "/native/store/upload" -> storeUpload(params, body)
                     path == "/native/gallery" -> galleryQuery(body)
                     path.startsWith("/native/gallery/") -> galleryResource(path, body)
                     path.startsWith("/native/unpkg/") -> galleryUnpack(path)
@@ -140,6 +141,14 @@ class NativeHttpServer(
         val name = params["name"] ?: return Payload(400, "application/json", "{\"error\":\"missing name\"}".toByteArray())
         val version = params["version"] ?: "latest"
         return Payload(200, "application/json", manager.install(publisher, name, version).toString().toByteArray())
+    }
+
+    private fun storeUpload(params: Map<String, String>, body: ByteArray): Payload {
+        val manager = store ?: return Payload(200, "application/json", "{\"ok\":false}".toByteArray())
+        val publisher = params["publisher"] ?: return Payload(400, "application/json", "{\"error\":\"missing publisher\"}".toByteArray())
+        val name = params["name"] ?: return Payload(400, "application/json", "{\"error\":\"missing name\"}".toByteArray())
+        val version = params["version"] ?: ""
+        return Payload(200, "application/json", manager.installFromBytes(publisher, name, version, body).toString().toByteArray())
     }
 
     private fun storeList(): Payload {

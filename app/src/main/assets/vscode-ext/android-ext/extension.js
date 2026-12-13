@@ -41,19 +41,93 @@ async function removeExtension(id) {
   await fetch(base + '/native/ext/remove?id=' + encodeURIComponent(id), { method: 'POST' });
 }
 
+const MARKET = 'https://marketplace.visualstudio.com/_apis/public/gallery';
+
+const MARKET_HEADERS = {
+  'X-Market-Client-Id': 'VSCode 1.150.0',
+  'User-Agent': 'VSCode 1.150.0 (Code)'
+};
+
+async function marketQuery(body) {
+  const response = await fetch(MARKET + '/extensionquery', {
+    method: 'POST',
+    headers: Object.assign({
+      'Content-Type': 'application/json',
+      'Accept': 'application/json;api-version=3.0-preview.1'
+    }, MARKET_HEADERS),
+    body: JSON.stringify(body)
+  });
+  if (!response.ok) {
+    throw new Error('marketplace status ' + response.status);
+  }
+  return response.json();
+}
+
+function marketBody(searchText) {
+  const criteria = [{ filterType: 8, value: 'Microsoft.VisualStudio.Code' }];
+  if (searchText) {
+    criteria.push({ filterType: 10, value: searchText });
+  }
+  return {
+    filters: [{
+      criteria: criteria,
+      pageNumber: 1,
+      pageSize: 25,
+      sortBy: 4,
+      sortOrder: 0
+    }],
+    assetTypes: [],
+    flags: 950
+  };
+}
+
+function marketExtensions(result) {
+  const container = result && result.results && result.results[0];
+  const items = container && container.extensions ? container.extensions : [];
+  return items.map(function (item) {
+    const publisher = item.publisher && item.publisher.publisherName
+      ? item.publisher.publisherName
+      : String(item.publisher || '');
+    const version = item.versions && item.versions[0] ? item.versions[0].version : '';
+    const statistics = item.statistics || [];
+    let installs = 0;
+    for (const stat of statistics) {
+      if (stat.statisticName === 'install') {
+        installs = stat.value;
+      }
+    }
+    return {
+      publisher: publisher,
+      name: item.extensionName,
+      displayName: item.displayName,
+      description: item.shortDescription,
+      version: version,
+      downloads: installs
+    };
+  });
+}
+
 async function storeSearch(query) {
-  const base = await nativeBase();
-  const response = await fetch(base + '/native/store/search?q=' + encodeURIComponent(query) + '&size=20', { cache: 'no-store' });
-  const data = await response.json();
-  return data.items || [];
+  const result = await marketQuery(marketBody(query));
+  return marketExtensions(result);
 }
 
 async function storeInstall(publisher, name, version) {
   const base = await nativeBase();
-  const url = base + '/native/store/install?publisher=' + encodeURIComponent(publisher) +
+  const vsixUrl = MARKET + '/publishers/' + encodeURIComponent(publisher) +
+    '/vsextensions/' + encodeURIComponent(name) + '/' + encodeURIComponent(version) + '/vspackage';
+  const response = await fetch(vsixUrl, { headers: MARKET_HEADERS });
+  if (!response.ok) {
+    throw new Error('download status ' + response.status);
+  }
+  const buffer = await response.arrayBuffer();
+  if (!buffer.byteLength) {
+    throw new Error('empty package');
+  }
+  const upload = base + '/native/store/upload?publisher=' + encodeURIComponent(publisher) +
     '&name=' + encodeURIComponent(name) + '&version=' + encodeURIComponent(version);
-  const response = await fetch(url, { method: 'POST' });
-  return response.json();
+  const stored = await fetch(upload, { method: 'POST', body: buffer });
+  return stored.json();
 }
 
 async function storeList() {

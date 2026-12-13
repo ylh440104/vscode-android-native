@@ -83,6 +83,41 @@ class StoreManager(private val root: File, private val cacheDir: File) {
         return JSONObject().put("ok", true).put("id", id).put("version", resolved)
     }
 
+    fun installFromBytes(publisher: String, name: String, version: String, bytes: ByteArray): JSONObject {
+        if (bytes.isEmpty()) {
+            return JSONObject().put("ok", false).put("error", "empty package")
+        }
+        val id = publisher + "." + name
+        val target = File(root, id)
+        target.deleteRecursively()
+        target.mkdirs()
+        runCatching {
+            ZipInputStream(bytes.inputStream().buffered()).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    val entryName = entry.name.removePrefix("extension/")
+                    if (entry.isDirectory || entryName.isEmpty()) {
+                        zip.closeEntry()
+                        continue
+                    }
+                    val file = File(target, entryName)
+                    if (!file.canonicalPath.startsWith(target.canonicalPath)) {
+                        zip.closeEntry()
+                        continue
+                    }
+                    file.parentFile?.mkdirs()
+                    file.outputStream().use { output -> zip.copyTo(output) }
+                    zip.closeEntry()
+                }
+            }
+        }
+        if (!File(target, "package.json").exists()) {
+            target.deleteRecursively()
+            return JSONObject().put("ok", false).put("error", "invalid extension package")
+        }
+        return JSONObject().put("ok", true).put("id", id).put("version", version)
+    }
+
     fun list(): JSONArray {
         val result = JSONArray()
         root.mkdirs()
