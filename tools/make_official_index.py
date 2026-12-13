@@ -50,6 +50,23 @@ if os.path.isdir(builtin_dir):
         if os.path.isdir(os.path.join(builtin_dir, name)):
             additional.append("https://appassets.androidplatform.net/assets/vscode-builtin/" + name)
 
+
+builtins = []
+extensions_dir = "app/src/main/assets/vscode-official/extensions"
+if os.path.isdir(extensions_dir):
+    for name in sorted(os.listdir(extensions_dir)):
+        pkg = os.path.join(extensions_dir, name, "package.json")
+        if not os.path.isfile(pkg):
+            continue
+        try:
+            data = json.load(open(pkg, encoding="utf-8"))
+        except Exception:
+            continue
+        builtins.append({"packageJSON": data, "extensionPath": name})
+
+builtin_json = json.dumps(builtins, ensure_ascii=False)
+
+
 html = """<!DOCTYPE html>
 <html lang="zh">
 <head>
@@ -59,6 +76,7 @@ html = """<!DOCTYPE html>
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
 <link rel="stylesheet" href="out/vs/workbench/workbench.web.main.internal.css" />
+<meta id="vscode-workbench-builtin-extensions" data-settings="BUILTIN_JSON" />
 <style>
   html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; background: #1f1f1f; }
 </style>
@@ -187,6 +205,7 @@ product["additionalBuiltinExtensions"] = [
     for value in additional
 ]
 
+html = html.replace("BUILTIN_JSON", builtin_json.replace('"', "&quot;"))
 html = html.replace("BASE_URL", base)
 html = html.replace("COMMIT", commit)
 html = html.replace("PRODUCT_JSON", json.dumps(product, ensure_ascii=False))
