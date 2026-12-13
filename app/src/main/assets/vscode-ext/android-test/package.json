@@ -2,7 +2,7 @@
   "name": "android-test",
   "displayName": "Android Test",
   "description": "Activation probe",
-  "publisher": "local",
+  "publisher": "vscode",
   "version": "1.0.0",
   "engines": { "vscode": "^1.80.0" },
   "activationEvents": ["onStartupFinished"],
