@@ -137,6 +137,7 @@ html = """<!DOCTYPE html>
         folderUri: URI.parse("android:/"),
         additionalBuiltinExtensions: additional,
         configurationDefaults: product.configurationDefaults || {},
+        initialColorScheme: "dark",
         developmentOptions: {}
       }
     });

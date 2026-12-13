@@ -54,6 +54,16 @@ jobs:
         run: |
           C=c1c08d4bc39acf595a956a93846b9cd257d466af
           BASE=https://main.vscode-cdn.net/stable/$C
+          curl -sL "https://update.code.visualstudio.com/1.150.0/win32-arm64-archive/stable" -o /tmp/vscode-app.zip
+          rm -rf /tmp/vscode-app && mkdir -p /tmp/vscode-app
+          unzip -q /tmp/vscode-app.zip -d /tmp/vscode-app
+          SRC=$(ls -d /tmp/vscode-app/*/resources/app | head -1)
+          echo "src=$SRC"
+          mkdir -p app/src/main/assets/vscode-official/out
+          cp -r "$SRC/out/vs" app/src/main/assets/vscode-official/out/
+          rm -f app/src/main/assets/vscode-official/out/vs/workbench/workbench.desktop.main.js
+          rm -rf app/src/main/assets/vscode-official/out/vs/code/electron-main app/src/main/assets/vscode-official/out/vs/code/electron-utility app/src/main/assets/vscode-official/out/vs/code/electron-sandbox
+          du -sh app/src/main/assets/vscode-official/out/vs
           mkdir -p app/src/main/assets/vscode-official/out/vs/workbench
           curl -s --compressed "$BASE/out/vs/workbench/workbench.web.main.internal.js" -o app/src/main/assets/vscode-official/out/vs/workbench/workbench.web.main.internal.js
           curl -s --compressed "$BASE/out/vs/workbench/workbench.web.main.internal.css" -o app/src/main/assets/vscode-official/out/vs/workbench/workbench.web.main.internal.css
