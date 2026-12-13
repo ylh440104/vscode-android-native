@@ -21,6 +21,10 @@ replacements = [
         "log(o,e){if(!this._aiCoreOrKey)return;",
         "log(o,e){return;"
     ),
+    (
+        ".then(e=>{o(e)},e=>{Ne(e),console.error(e)})",
+        ".then(e=>{o(e)},e=>{})"
+    ),
 ]
 
 changed = 0
