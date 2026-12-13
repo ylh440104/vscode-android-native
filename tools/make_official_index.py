@@ -137,6 +137,13 @@ html = """<!DOCTYPE html>
   const extra = globalThis.__ANDROID_STORE_EXTENSIONS__ || [];
   const additional = ADDITIONAL_JSON.concat(extra).map(function (value) { return URI.parse(String(value)); });
   setTimeout(function () {
+    import(base + '/out/vs/workbench/api/worker/extensionHostWorkerMain.js').then(function () {
+      console.log('[android-ui] worker import ok');
+    }, function (error) {
+      console.log('[android-ui] worker import failed ' + error);
+    });
+  }, 20000);
+  setTimeout(function () {
     try {
       var text = (document.body.innerText || '').slice(0, 800).replace(/\s+/g, ' ');
       console.log('[android-ui] ' + text);
