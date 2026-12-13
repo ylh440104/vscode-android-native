@@ -130,17 +130,19 @@ html = """<!DOCTYPE html>
   const product = PRODUCT_JSON;
   const extra = globalThis.__ANDROID_STORE_EXTENSIONS__ || [];
   const additional = ADDITIONAL_JSON.concat(extra).map(function (value) { return URI.parse(String(value)); });
-  create(document.body, {
-    configuration: {
-      productConfiguration: product,
-      folderUri: URI.parse("android:/"),
-      additionalBuiltinExtensions: additional,
-      configurationDefaults: product.configurationDefaults || {},
-      developmentOptions: {}
-    }
-  }).catch(function (error) {
+  try {
+    create(document.body, {
+      configuration: {
+        productConfiguration: product,
+        folderUri: URI.parse("android:/"),
+        additionalBuiltinExtensions: additional,
+        configurationDefaults: product.configurationDefaults || {},
+        developmentOptions: {}
+      }
+    });
+  } catch (error) {
     console.error("workbench failed to start", error);
-  });
+  }
 </script>
 </html>
 """
