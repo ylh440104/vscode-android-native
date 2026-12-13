@@ -337,6 +337,38 @@ class ExtensionViewProvider {
 
 function activate(context) {
   console.log('[android-ext] ready');
+  setTimeout(async function () {
+    try {
+      const body = JSON.stringify({
+        filters: [{
+          criteria: [
+            { filterType: 8, value: 'Microsoft.VisualStudio.Code' },
+            { filterType: 10, value: 'python' }
+          ],
+          pageNumber: 1,
+          pageSize: 3,
+          sortBy: 4,
+          sortOrder: 0
+        }],
+        assetTypes: [],
+        flags: 950
+      });
+      const response = await fetch('https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json;api-version=3.0-preview.1',
+          'X-Market-Client-Id': 'VSCode 1.150.0',
+          'User-Agent': 'VSCode 1.150.0 (Code)'
+        },
+        body: body
+      });
+      const text = await response.text();
+      console.log('[android-ext] marketplace status=' + response.status + ' bytes=' + text.length + ' head=' + text.slice(0, 160));
+    } catch (error) {
+      console.log('[android-ext] marketplace fetch failed ' + error);
+    }
+  }, 14000);
   const provider = new ExtensionViewProvider(context);
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider('androidExt.list', provider, { webviewOptions: { retainContextWhenHidden: true } })
