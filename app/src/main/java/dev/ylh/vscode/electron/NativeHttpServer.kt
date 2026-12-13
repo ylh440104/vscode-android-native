@@ -19,7 +19,8 @@ class NativeHttpServer(
     private val requestImport: (() -> Unit)? = null,
     private val installFromPath: ((String) -> JSONObject)? = null,
     private val catalog: ExtensionCatalog? = null,
-    private val gallery: GalleryProxy? = null
+    private val gallery: GalleryProxy? = null,
+    private val store: StoreManager? = null
 ) {
 
     private val lsp = LspServer(root)
@@ -94,6 +95,10 @@ class NativeHttpServer(
                     path == "/native/ext/import" -> importExtension(params)
                     path == "/native/ext/remove" -> removeExtension(params)
                     path == "/native/ext/available" -> extensionAvailable()
+                    path == "/native/store/search" -> storeSearch(params)
+                    path == "/native/store/install" -> storeInstall(params)
+                    path == "/native/store/list" -> storeList()
+                    path == "/native/store/remove" -> storeRemove(params)
                     path == "/native/gallery" -> galleryQuery(body)
                     path.startsWith("/native/gallery/") -> galleryResource(path, body)
                     path.startsWith("/native/unpkg/") -> galleryUnpack(path)
@@ -120,6 +125,32 @@ class NativeHttpServer(
     private fun extensionList(): Payload {
         val items = toolchains?.list() ?: JSONArray()
         return Payload(200, "application/json", JSONObject().put("items", items).toString().toByteArray())
+    }
+
+    private fun storeSearch(params: Map<String, String>): Payload {
+        val manager = store ?: return Payload(200, "application/json", "{\"items\":[]}".toByteArray())
+        val query = params["q"] ?: ""
+        val size = params["size"]?.toIntOrNull() ?: 20
+        return Payload(200, "application/json", JSONObject().put("items", manager.search(query, size)).toString().toByteArray())
+    }
+
+    private fun storeInstall(params: Map<String, String>): Payload {
+        val manager = store ?: return Payload(200, "application/json", "{\"ok\":false}".toByteArray())
+        val publisher = params["publisher"] ?: return Payload(400, "application/json", "{\"error\":\"missing publisher\"}".toByteArray())
+        val name = params["name"] ?: return Payload(400, "application/json", "{\"error\":\"missing name\"}".toByteArray())
+        val version = params["version"] ?: "latest"
+        return Payload(200, "application/json", manager.install(publisher, name, version).toString().toByteArray())
+    }
+
+    private fun storeList(): Payload {
+        val manager = store ?: return Payload(200, "application/json", "{\"items\":[]}".toByteArray())
+        return Payload(200, "application/json", JSONObject().put("items", manager.list()).toString().toByteArray())
+    }
+
+    private fun storeRemove(params: Map<String, String>): Payload {
+        val manager = store ?: return Payload(200, "application/json", "{\"ok\":false}".toByteArray())
+        val id = params["id"] ?: return Payload(400, "application/json", "{\"error\":\"missing id\"}".toByteArray())
+        return Payload(200, "application/json", JSONObject().put("ok", manager.remove(id)).toString().toByteArray())
     }
 
     private fun galleryQuery(body: ByteArray): Payload {

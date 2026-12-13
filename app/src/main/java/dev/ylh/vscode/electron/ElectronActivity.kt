@@ -72,6 +72,7 @@ class ElectronActivity : ComponentActivity() {
         }
         val catalog = ExtensionCatalog(toolchains, cacheDir)
         val gallery = GalleryProxy(cacheDir)
+        val store = StoreManager(File(filesDir, "store-extensions"), cacheDir)
         val httpServer = NativeHttpServer(
             workspaceRoot,
             nativeFs,
@@ -80,7 +81,8 @@ class ElectronActivity : ComponentActivity() {
             importPicker,
             installFromPath,
             catalog,
-            gallery
+            gallery,
+            store
         )
         httpServer.start()
         nativePort = httpServer.port
@@ -107,6 +109,29 @@ class ElectronActivity : ComponentActivity() {
                 if (url.host != "appassets.androidplatform.net") {
                     return null
                 }
+                if (path.startsWith("/native/store/files/")) {
+                    val rest = path.removePrefix("/native/store/files/")
+                    val id = rest.substringBefore('/')
+                    val relative = rest.substringAfter('/', "")
+                    val file = store.file(id, relative)
+                        ?: return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
+                    val mime = when {
+                        relative.endsWith(".js") -> "application/javascript"
+                        relative.endsWith(".json") -> "application/json"
+                        relative.endsWith(".css") -> "text/css"
+                        relative.endsWith(".html") -> "text/html"
+                        relative.endsWith(".svg") -> "image/svg+xml"
+                        relative.endsWith(".png") -> "image/png"
+                        relative.endsWith(".md") -> "text/markdown"
+                        else -> "text/plain"
+                    }
+                    return WebResourceResponse(mime, "utf-8", file.inputStream())
+                }
+                if (path == "/assets/vscode/index.html") {
+                    val html = assets.open("vscode/index.html").use { it.readBytes().toString(Charsets.UTF_8) }
+                    val injected = injectStoreExtensions(html, store)
+                    return WebResourceResponse("text/html", "utf-8", java.io.ByteArrayInputStream(injected.toByteArray()))
+                }
                 if (path.startsWith("/native/")) {
                     return nativeFs.handle(path, url.query)
                 }
@@ -117,6 +142,34 @@ class ElectronActivity : ComponentActivity() {
         webView.addJavascriptInterface(ElectronBridge(this, webView), "ElectronNative")
         setContentView(webView)
         webView.loadUrl("https://appassets.androidplatform.net/assets/vscode/index.html")
+    }
+
+    private fun injectStoreExtensions(html: String, store: StoreManager): String {
+        val items = store.list()
+        if (items.length() == 0) {
+            return html
+        }
+        val builder = StringBuilder()
+        for (index in 0 until items.length()) {
+            val item = items.optJSONObject(index) ?: continue
+            val id = item.optString("id")
+            if (id.isEmpty()) {
+                continue
+            }
+            builder.append("{\"scheme\":\"https\",\"authority\":\"appassets.androidplatform.net\",\"path\":\"/native/store/files/")
+                .append(id)
+                .append("\"},")
+        }
+        if (builder.isEmpty()) {
+            return html
+        }
+        val marker = "\"additionalBuiltinExtensions\": ["
+        val position = html.indexOf(marker)
+        if (position < 0) {
+            return html
+        }
+        val insert = position + marker.length
+        return html.substring(0, insert) + builder.toString() + html.substring(insert)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {

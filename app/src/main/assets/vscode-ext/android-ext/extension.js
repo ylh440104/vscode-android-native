@@ -41,6 +41,33 @@ async function removeExtension(id) {
   await fetch(base + '/native/ext/remove?id=' + encodeURIComponent(id), { method: 'POST' });
 }
 
+async function storeSearch(query) {
+  const base = await nativeBase();
+  const response = await fetch(base + '/native/store/search?q=' + encodeURIComponent(query) + '&size=20', { cache: 'no-store' });
+  const data = await response.json();
+  return data.items || [];
+}
+
+async function storeInstall(publisher, name, version) {
+  const base = await nativeBase();
+  const url = base + '/native/store/install?publisher=' + encodeURIComponent(publisher) +
+    '&name=' + encodeURIComponent(name) + '&version=' + encodeURIComponent(version);
+  const response = await fetch(url, { method: 'POST' });
+  return response.json();
+}
+
+async function storeList() {
+  const base = await nativeBase();
+  const response = await fetch(base + '/native/store/list', { cache: 'no-store' });
+  const data = await response.json();
+  return data.items || [];
+}
+
+async function storeRemove(id) {
+  const base = await nativeBase();
+  await fetch(base + '/native/store/remove?id=' + encodeURIComponent(id), { method: 'POST' });
+}
+
 function escapeHtml(value) {
   return String(value == null ? '' : value)
     .replace(/&/g, '&amp;')
@@ -80,14 +107,52 @@ function availableRows(items) {
   }).join('');
 }
 
-function html(installed, available) {
+function storeRows(items) {
+  return items.map(function (item) {
+    const label = escapeHtml(item.displayName || item.name);
+    const sub = escapeHtml(item.publisher) + ' · ' + escapeHtml(item.version) + ' · ' + (item.downloads || 0) + ' 次安装';
+    return '<div class="row">' +
+      '<div class="meta"><div class="name">' + label + '</div>' +
+      '<div class="sub">' + sub + '</div></div>' +
+      '<button class="primary" data-install="' + escapeHtml(item.publisher) + '|' + escapeHtml(item.name) + '|' + escapeHtml(item.version) + '">安装</button>' +
+      '</div>';
+  }).join('');
+}
+
+function storeInstalledRows(items) {
+  return items.map(function (item) {
+    return '<div class="row">' +
+      '<div class="meta"><div class="name">' + escapeHtml(item.displayName || item.id) + '</div>' +
+      '<div class="sub">' + escapeHtml(item.id) + ' · ' + escapeHtml(item.version) + '</div></div>' +
+      '<button class="ghost" data-store-remove="' + escapeHtml(item.id) + '">移除</button>' +
+      '</div>';
+  }).join('');
+}
+
+function html(state) {
   const token = nonce();
-  const installedBody = installedRows(installed);
-  const availableBody = availableRows(available);
-  const installedSection = '<div class="section">已安装</div>' + (installedBody || '<div class="empty">还没有安装语言扩展</div>');
-  const availableSection = availableBody
-    ? '<div class="section">可安装</div>' + availableBody
-    : '';
+  const installed = installedRows(state.installed);
+  const available = availableRows(state.available);
+  const storeInstalled = storeInstalledRows(state.storeInstalled);
+  const results = storeRows(state.results);
+  const sections = [];
+  sections.push('<div class="section">语言工具链</div>');
+  sections.push(installed || '<div class="empty">还没有安装语言扩展</div>');
+  if (available) {
+    sections.push('<div class="section">可下载的工具链</div>');
+    sections.push(available);
+  }
+  sections.push('<div class="section">扩展商店 (Open VSX)</div>');
+  sections.push('<div class="search"><input id="query" placeholder="搜索扩展，例如 python" /><button class="primary" id="search">搜索</button></div>');
+  if (results) {
+    sections.push('<div id="results">' + results + '</div>');
+  } else if (state.searched) {
+    sections.push('<div class="empty">没有找到匹配的扩展</div>');
+  }
+  if (storeInstalled) {
+    sections.push('<div class="section">已安装的商店扩展</div>');
+    sections.push('<div id="store-installed">' + storeInstalled + '</div>');
+  }
   return '<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8" />' +
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'nonce-' + token + '\';" />' +
     '<style>' +
@@ -95,7 +160,7 @@ function html(installed, available) {
     '.bar{display:flex;gap:6px;margin-bottom:10px;}' +
     '.bar button{flex:1;padding:6px 8px;border:1px solid var(--vscode-button-border,transparent);background:var(--vscode-button-background);color:var(--vscode-button-foreground);border-radius:4px;cursor:pointer;font-size:12px;}' +
     '.bar button.secondary{background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground);flex:0 0 auto;}' +
-    '.section{margin:10px 0 6px;opacity:.6;font-size:11px;letter-spacing:.04em;text-transform:uppercase;}' +
+    '.section{margin:12px 0 6px;opacity:.6;font-size:11px;letter-spacing:.04em;text-transform:uppercase;}' +
     '.row{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--vscode-panel-border,#333);border-radius:6px;margin-bottom:6px;}' +
     '.meta{flex:1;min-width:0;}' +
     '.name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
@@ -103,17 +168,23 @@ function html(installed, available) {
     '.ghost{background:transparent;color:var(--vscode-foreground);border:1px solid var(--vscode-panel-border,#444);border-radius:4px;padding:4px 8px;cursor:pointer;font-size:11px;}' +
     '.primary{background:var(--vscode-button-background);color:var(--vscode-button-foreground);border:none;border-radius:4px;padding:5px 10px;cursor:pointer;font-size:11px;}' +
     '.primary[disabled]{opacity:.5;cursor:default;}' +
+    '.search{display:flex;gap:6px;margin-bottom:8px;}' +
+    '.search input{flex:1;padding:5px 8px;border-radius:4px;border:1px solid var(--vscode-input-border,#444);background:var(--vscode-input-background,#1e1e1e);color:var(--vscode-input-foreground,#ddd);font-size:12px;}' +
     '.empty{opacity:.7;line-height:1.6;padding:4px 0 8px;}' +
     '</style></head><body>' +
     '<div class="bar"><button id="import">从本地 zip 导入</button><button class="secondary" id="refresh">刷新</button></div>' +
-    installedSection + availableSection +
-    '<div class="empty" style="margin-top:10px">扩展包来自 GitHub Releases 的 toolchains 标签。下载安装一次后即可离线使用。</div>' +
+    sections.join('') +
+    '<div class="empty" style="margin-top:10px">工具链来自 GitHub Releases 的 toolchains 标签，商店数据来自 Open VSX。安装商店扩展后需要重载窗口。</div>' +
     '<script nonce="' + token + '">' +
     'const api = acquireVsCodeApi();' +
     'document.getElementById("import").addEventListener("click",function(){api.postMessage({command:"import"});});' +
     'document.getElementById("refresh").addEventListener("click",function(){api.postMessage({command:"refresh"});});' +
     'document.querySelectorAll("[data-remove]").forEach(function(node){node.addEventListener("click",function(){api.postMessage({command:"remove",id:node.getAttribute("data-remove")});});});' +
     'document.querySelectorAll("[data-download]").forEach(function(node){node.addEventListener("click",function(){node.disabled=true;node.textContent="下载中...";api.postMessage({command:"download",id:node.getAttribute("data-download")});});});' +
+    'document.querySelectorAll("[data-install]").forEach(function(node){node.addEventListener("click",function(){const parts=node.getAttribute("data-install").split("|");node.disabled=true;node.textContent="安装中...";api.postMessage({command:"store-install",publisher:parts[0],name:parts[1],version:parts[2]});});});' +
+    'document.querySelectorAll("[data-store-remove]").forEach(function(node){node.addEventListener("click",function(){api.postMessage({command:"store-remove",id:node.getAttribute("data-store-remove")});});});' +
+    'const button=document.getElementById("search");if(button){button.addEventListener("click",function(){const value=document.getElementById("query").value;api.postMessage({command:"store-search",query:value});});}' +
+    'const input=document.getElementById("query");if(input){input.addEventListener("keydown",function(event){if(event.key==="Enter"){api.postMessage({command:"store-search",query:input.value});}});}' +
     '</script></body></html>';
 }
 
@@ -122,6 +193,7 @@ class ExtensionViewProvider {
     this.context = context;
     this.view = null;
     this.timer = null;
+    this.state = { installed: [], available: [], storeInstalled: [], results: [], searched: false };
   }
 
   resolveWebviewView(view) {
@@ -152,6 +224,39 @@ class ExtensionViewProvider {
         } catch (error) {
           vscode.window.showErrorMessage('下载失败: ' + error);
           await this.refresh();
+        }
+      } else if (message.command === 'store-search') {
+        try {
+          this.state.results = await storeSearch(message.query || '');
+          this.state.searched = true;
+          this.render();
+        } catch (error) {
+          vscode.window.showErrorMessage('搜索失败: ' + error);
+        }
+      } else if (message.command === 'store-install') {
+        try {
+          await vscode.window.withProgress({
+            location: vscode.ProgressLocation.Notification,
+            title: '正在安装扩展...',
+            cancellable: false
+          }, async function () {
+            const result = await storeInstall(message.publisher, message.name, message.version);
+            if (!result || !result.ok) {
+              throw new Error((result && result.error) || 'failed');
+            }
+          });
+          await this.refresh();
+          vscode.window.showInformationMessage('扩展已安装，重新加载窗口后生效');
+        } catch (error) {
+          vscode.window.showErrorMessage('安装失败: ' + error);
+          await this.refresh();
+        }
+      } else if (message.command === 'store-remove') {
+        try {
+          await storeRemove(message.id);
+          await this.refresh();
+        } catch (error) {
+          vscode.window.showErrorMessage('移除失败: ' + error);
         }
       } else if (message.command === 'remove') {
         try {
@@ -188,7 +293,7 @@ class ExtensionViewProvider {
             return;
           }
         }
-        if (Date.now() - started > 120000) {
+        if (Date.now() - started > 300000) {
           clearInterval(this.timer);
           this.timer = null;
         }
@@ -199,37 +304,39 @@ class ExtensionViewProvider {
     }, 1000);
   }
 
+  render() {
+    if (!this.view) {
+      return;
+    }
+    this.view.webview.html = html(this.state);
+  }
+
   async refresh() {
     if (!this.view) {
       return;
     }
     try {
-      const installed = await listInstalled();
-      let available = [];
+      this.state.installed = await listInstalled();
       try {
-        available = await listAvailable();
+        this.state.available = await listAvailable();
       } catch (error) {
-        available = [];
+        this.state.available = [];
       }
-      this.view.webview.html = html(installed, available);
+      try {
+        this.state.storeInstalled = await storeList();
+      } catch (error) {
+        this.state.storeInstalled = [];
+      }
+      this.render();
     } catch (error) {
-      this.view.webview.html = html([], []);
+      this.state = { installed: [], available: [], storeInstalled: [], results: [], searched: false };
+      this.render();
     }
   }
 }
 
 function activate(context) {
   console.log('[android-ext] ready');
-  setTimeout(async function () {
-    try {
-      await vscode.commands.executeCommand('workbench.view.extensions');
-      console.log('[android-ext] extensions view opened');
-      await vscode.commands.executeCommand('workbench.extensions.search', 'python');
-      console.log('[android-ext] extensions search issued');
-    } catch (error) {
-      console.log('[android-ext] extensions search failed ' + error);
-    }
-  }, 12000);
   const provider = new ExtensionViewProvider(context);
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider('androidExt.list', provider, { webviewOptions: { retainContextWhenHidden: true } })
