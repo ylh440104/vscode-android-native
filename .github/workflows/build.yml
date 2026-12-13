@@ -52,31 +52,38 @@ jobs:
 
       - name: Fetch official vscode web build
         run: |
+          set -x
           C=c1c08d4bc39acf595a956a93846b9cd257d466af
           BASE=https://main.vscode-cdn.net/stable/$C
           curl -sL "https://update.code.visualstudio.com/1.150.0/win32-arm64-archive/stable" -o /tmp/vscode-app.zip
-          rm -rf /tmp/vscode-app && mkdir -p /tmp/vscode-app
+          rm -rf /tmp/vscode-app
+          mkdir -p /tmp/vscode-app
           unzip -q /tmp/vscode-app.zip -d /tmp/vscode-app
           SRC=$(ls -d /tmp/vscode-app/*/resources/app | head -1)
           echo "src=$SRC"
           mkdir -p app/src/main/assets/vscode-official/out
-          cp -r "$SRC/out/vs" app/src/main/assets/vscode-official/out/
+          rm -rf app/src/main/assets/vscode-official/out/vs
+          cp -r "$SRC/out/vs" app/src/main/assets/vscode-official/out/vs
           rm -f app/src/main/assets/vscode-official/out/vs/workbench/workbench.desktop.main.js
-          rm -rf app/src/main/assets/vscode-official/out/vs/code/electron-main app/src/main/assets/vscode-official/out/vs/code/electron-utility app/src/main/assets/vscode-official/out/vs/code/electron-sandbox
-          mkdir -p app/src/main/assets/vscode-official/extensions
-          cp -r "$SRC/extensions/." app/src/main/assets/vscode-official/extensions/
-          rm -rf app/src/main/assets/vscode-official/extensions/node_modules
-          curl -s --compressed "$BASE/out/vs/workbench/services/keybinding/browser/keyboardLayouts/layout.contribution.linux.js" -o app/src/main/assets/vscode-official/out/vs/workbench/services/keybinding/browser/keyboardLayouts/layout.contribution.linux.js
-          du -sh app/src/main/assets/vscode-official/extensions
+          rm -rf app/src/main/assets/vscode-official/out/vs/code/electron-main
+          rm -rf app/src/main/assets/vscode-official/out/vs/code/electron-utility
+          rm -rf app/src/main/assets/vscode-official/out/vs/code/electron-sandbox
           du -sh app/src/main/assets/vscode-official/out/vs
+
+      - name: Fetch official web assets
+        run: |
+          set -x
+          C=c1c08d4bc39acf595a956a93846b9cd257d466af
+          BASE=https://main.vscode-cdn.net/stable/$C
           mkdir -p app/src/main/assets/vscode-official/out/vs/workbench
           curl -s --compressed "$BASE/out/vs/workbench/workbench.web.main.internal.js" -o app/src/main/assets/vscode-official/out/vs/workbench/workbench.web.main.internal.js
           curl -s --compressed "$BASE/out/vs/workbench/workbench.web.main.internal.css" -o app/src/main/assets/vscode-official/out/vs/workbench/workbench.web.main.internal.css
+          curl -s --compressed "$BASE/out/vs/workbench/services/keybinding/browser/keyboardLayouts/layout.contribution.linux.js" -o app/src/main/assets/vscode-official/out/vs/workbench/services/keybinding/browser/keyboardLayouts/layout.contribution.linux.js
           curl -s --compressed "https://main.vscode-cdn.net/nlsmetadata/$C/nls.messages.js" -o app/src/main/assets/vscode-official/nls.messages.js
-          mkdir -p app/src/main/assets/vscode-official/node_modules/jschardet/dist
-          mkdir -p app/src/main/assets/vscode-official/node_modules/iconv-lite/lib
           mkdir -p app/src/main/assets/vscode-official/node_modules/tas-client/dist
           mkdir -p app/src/main/assets/vscode-official/node_modules/vscode-oniguruma/release
+          mkdir -p app/src/main/assets/vscode-official/node_modules/jschardet/dist
+          mkdir -p app/src/main/assets/vscode-official/node_modules/iconv-lite/lib
           mkdir -p app/src/main/assets/vscode-official/out/vs/workbench/api/worker
           mkdir -p app/src/main/assets/vscode-official/out/vs/workbench/services/textMate/browser/backgroundTokenization/worker
           curl -s --compressed "$BASE/node_modules/jschardet/dist/jschardet.min.js" -o app/src/main/assets/vscode-official/node_modules/jschardet/dist/jschardet.min.js
@@ -86,11 +93,21 @@ jobs:
           curl -s --compressed "$BASE/out/vs/workbench/api/worker/extensionHostWorkerMain.js" -o app/src/main/assets/vscode-official/out/vs/workbench/api/worker/extensionHostWorkerMain.js
           curl -s --compressed "$BASE/out/vs/workbench/services/textMate/browser/backgroundTokenization/worker/textMateTokenizationWorker.workerMain.js" -o app/src/main/assets/vscode-official/out/vs/workbench/services/textMate/browser/backgroundTokenization/worker/textMateTokenizationWorker.workerMain.js
           for js in $(find app/src/main/assets/vscode-official -name "*.js"); do
-            python3 tools/patch_official.py "$js" | tail -3
+            python3 tools/patch_official.py "$js" > /dev/null
           done
+          mkdir -p app/src/main/assets/vscode-official/extensions
+          if [ -d /tmp/vscode-app ]; then
+            for d in /tmp/vscode-app/*/resources/app/extensions/*; do
+              name=$(basename "$d")
+              if [ -f "$d/package.json" ]; then
+                cp -r "$d" "app/src/main/assets/vscode-official/extensions/$name"
+              fi
+            done
+          fi
+          rm -rf app/src/main/assets/vscode-official/extensions/*/node_modules
           python3 tools/make_official_index.py
-          ls -lh app/src/main/assets/vscode-official/out/vs/workbench/
           du -sh app/src/main/assets/vscode-official
+          du -sh app/src/main/assets/vscode-official/extensions
 
       - name: Build gopls for android arm64
         continue-on-error: true
