@@ -1,0 +1,11 @@
+{
+  "name": "android-test",
+  "displayName": "Android Test",
+  "description": "Activation probe",
+  "publisher": "local",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.80.0" },
+  "activationEvents": ["onStartupFinished"],
+  "main": "./extension.js",
+  "browser": "./extension.js"
+}
