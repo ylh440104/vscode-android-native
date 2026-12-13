@@ -220,6 +220,9 @@ class ExtensionViewProvider {
 
 function activate(context) {
   console.log('[android-ext] ready');
+  setTimeout(function () {
+    vscode.commands.executeCommand('workbench.extensions.search', 'python').then(null, function () {});
+  }, 12000);
   const provider = new ExtensionViewProvider(context);
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider('androidExt.list', provider, { webviewOptions: { retainContextWhenHidden: true } })
