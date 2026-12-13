@@ -87,6 +87,12 @@ jobs:
           mkdir -p app/src/main/assets/vscode-official/node_modules/tas-client/dist
           mkdir -p app/src/main/assets/vscode-official/node_modules/vscode-oniguruma/release
           mkdir -p app/src/main/assets/vscode-official/node_modules/vscode-textmate/release
+          mkdir -p app/src/main/assets/vscode-official/node_modules/@xterm/xterm/lib
+          mkdir -p app/src/main/assets/vscode-official/node_modules/@xterm/xterm/css
+          for addon in addon-clipboard addon-image addon-ligatures addon-progress addon-search addon-serialize addon-unicode11 addon-webgl; do
+            mkdir -p "app/src/main/assets/vscode-official/node_modules/@xterm/$addon/lib"
+            curl -s --compressed "$BASE/node_modules/@xterm/$addon/lib/$addon.js" -o "app/src/main/assets/vscode-official/node_modules/@xterm/$addon/lib/$addon.js"
+          done
           mkdir -p app/src/main/assets/vscode-official/node_modules/jschardet/dist
           mkdir -p app/src/main/assets/vscode-official/node_modules/iconv-lite/lib
           mkdir -p app/src/main/assets/vscode-official/out/vs/workbench/api/worker
@@ -96,6 +102,8 @@ jobs:
           curl -s --compressed "$BASE/node_modules/tas-client/dist/tas-client.min.js" -o app/src/main/assets/vscode-official/node_modules/tas-client/dist/tas-client.min.js
           curl -s --compressed "$BASE/node_modules/vscode-oniguruma/release/main.js" -o app/src/main/assets/vscode-official/node_modules/vscode-oniguruma/release/main.js
           curl -s --compressed "$BASE/node_modules/vscode-textmate/release/main.js" -o app/src/main/assets/vscode-official/node_modules/vscode-textmate/release/main.js
+          curl -s --compressed "$BASE/node_modules/@xterm/xterm/lib/xterm.js" -o app/src/main/assets/vscode-official/node_modules/@xterm/xterm/lib/xterm.js
+          curl -s --compressed "$BASE/node_modules/@xterm/xterm/css/xterm.css" -o app/src/main/assets/vscode-official/node_modules/@xterm/xterm/css/xterm.css
           curl -s --compressed "$BASE/node_modules/vscode-oniguruma/release/onig.wasm" -o app/src/main/assets/vscode-official/node_modules/vscode-oniguruma/release/onig.wasm
           curl -s --compressed "$BASE/out/vs/workbench/api/worker/extensionHostWorkerMain.js" -o app/src/main/assets/vscode-official/out/vs/workbench/api/worker/extensionHostWorkerMain.js
           curl -s --compressed "$BASE/out/vs/workbench/services/textMate/browser/backgroundTokenization/worker/textMateTokenizationWorker.workerMain.js" -o app/src/main/assets/vscode-official/out/vs/workbench/services/textMate/browser/backgroundTokenization/worker/textMateTokenizationWorker.workerMain.js
