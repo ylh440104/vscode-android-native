@@ -161,12 +161,6 @@ html = """<!DOCTYPE html>
   const product = PRODUCT_JSON;
   const extra = globalThis.__ANDROID_STORE_EXTENSIONS__ || [];
   const additional = ADDITIONAL_JSON.concat(extra).map(function (value) { return URI.parse(String(value)); });
-  setTimeout(function () {
-    try {
-      var text = (document.body.innerText || '').slice(0, 900).replace(/\s+/g, ' ');
-      console.log('[android-ui] ' + text);
-    } catch (error) { }
-  }, 47000);
   try {
     create(document.body, {
       configuration: {

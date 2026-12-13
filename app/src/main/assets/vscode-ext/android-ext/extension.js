@@ -428,54 +428,9 @@ async function applyTheme() {
   }
 }
 
-function verifySurfaces() {
-  setTimeout(async function () {
-    try {
-      await vscode.commands.executeCommand('workbench.action.openSettings');
-      console.log('[android-ext] surface settings');
-    } catch (error) {
-      console.log('[android-ext] settings failed ' + error);
-    }
-  }, 18000);
-  setTimeout(async function () {
-    try {
-      await vscode.commands.executeCommand('workbench.action.terminal.toggleTerminal');
-      console.log('[android-ext] surface terminal');
-    } catch (error) {
-      console.log('[android-ext] terminal failed ' + error);
-    }
-  }, 26000);
-  setTimeout(async function () {
-    try {
-      await vscode.commands.executeCommand('workbench.action.findInFiles');
-      console.log('[android-ext] surface search');
-    } catch (error) {
-      console.log('[android-ext] search failed ' + error);
-    }
-  }, 30000);
-  setTimeout(async function () {
-    try {
-      await vscode.commands.executeCommand('workbench.action.showCommands');
-      console.log('[android-ext] surface palette');
-    } catch (error) {
-      console.log('[android-ext] palette failed ' + error);
-    }
-  }, 35000);
-  setTimeout(async function () {
-    try {
-      await vscode.commands.executeCommand('workbench.action.closeQuickOpen');
-      await vscode.commands.executeCommand('workbench.view.scm');
-      console.log('[android-ext] surface scm');
-    } catch (error) {
-      console.log('[android-ext] scm failed ' + error);
-    }
-  }, 40000);
-}
-
 function activate(context) {
   console.log('[android-ext] ready');
   applyTheme();
-  verifySurfaces();
 
   const provider = new ExtensionViewProvider(context);
   context.subscriptions.push(
