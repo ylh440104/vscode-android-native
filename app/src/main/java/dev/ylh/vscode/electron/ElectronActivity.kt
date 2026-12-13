@@ -48,6 +48,11 @@ class ElectronActivity : ComponentActivity() {
         if (!dev.ylh.vscode.model.GitRepo(workspaceRoot).isRepository()) {
             dev.ylh.vscode.model.GitRepo(workspaceRoot).init()
         }
+        val rustToolchain = toolchains.toolchainFor("rust")
+        val rustSysroot = rustToolchain?.sysroot()
+        if (rustSysroot != null) {
+            RustProject.ensure(workspaceRoot, rustSysroot)
+        }
         var nativePort = 0
         nativeFs = NativeFs(workspaceRoot, { nativePort }, applicationInfo.nativeLibraryDir)
         val importPicker: () -> Unit = {

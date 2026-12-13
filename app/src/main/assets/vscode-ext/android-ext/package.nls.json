@@ -3,6 +3,9 @@
   "description": "Install and remove offline language toolchains.",
   "command.import": "Android: Import Language Extension",
   "command.manage": "Android: Manage Language Extensions",
+  "command.open": "Android: Language Extensions",
+  "container.title": "Android Extensions",
+  "view.name": "Language Extensions",
   "config.title": "Android Extensions",
   "config.toolchains": "Installed offline language toolchains."
 }

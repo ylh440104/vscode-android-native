@@ -3,6 +3,9 @@
   "description": "安装和管理离线语言工具链。",
   "command.import": "Android: 导入语言扩展",
   "command.manage": "Android: 管理语言扩展",
+  "command.open": "Android: 语言扩展",
+  "container.title": "Android 扩展",
+  "view.name": "语言扩展",
   "config.title": "Android 扩展",
   "config.toolchains": "已安装的离线语言工具链。"
 }

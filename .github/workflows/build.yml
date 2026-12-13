@@ -101,6 +101,31 @@ jobs:
           ls -l /tmp/pack-go/goroot/pkg/tool/android_arm64
           du -sh /tmp/pack-go
 
+      - name: Build rust-analyzer for android arm64
+        continue-on-error: true
+        timeout-minutes: 55
+        run: |
+          set -x
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          . "$HOME/.cargo/env"
+          rustup target add aarch64-linux-android
+          rustup component add rust-src
+          NDK="$ANDROID_NDK_LATEST_HOME"
+          if [ -z "$NDK" ]; then NDK="$ANDROID_NDK_HOME"; fi
+          if [ -z "$NDK" ]; then NDK=$(ls -d /usr/local/lib/android/sdk/ndk/* 2>/dev/null | tail -1); fi
+          LINKER="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$LINKER"
+          export CC_aarch64_linux_android="$LINKER"
+          export CXX_aarch64_linux_android="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang++"
+          export AR_aarch64_linux_android="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
+          cargo install --locked --git https://github.com/rust-lang/rust-analyzer --branch release rust-analyzer --target aarch64-linux-android --root /tmp/pack-rust
+          ls -l /tmp/pack-rust/bin || true
+          SYSROOT=$(rustc --print sysroot)
+          du -sh "$SYSROOT/lib/rustlib/src/rust/library" || true
+          mkdir -p /tmp/pack-rust
+          cp -r "$SYSROOT/lib/rustlib/src/rust/library" /tmp/pack-rust/rust-src
+          du -sh /tmp/pack-rust
+
       - name: Package language extensions
         run: |
           cd /tmp/pack-go
@@ -112,6 +137,16 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           ls -lh go-toolchain.zip
           unzip -l go-toolchain.zip | head -5
+          if [ -x /tmp/pack-rust/bin/rust-analyzer ]; then
+            cd /tmp/pack-rust
+            cat > manifest.json <<'JSON'
+          {"id":"rust","name":"Rust 语言支持","version":"1.0.0","languages":["rust"],"binaries":{"rust-analyzer":"bin/rust-analyzer"},"sysroot":"rust-src"}
+          JSON
+            chmod +x bin/rust-analyzer
+            zip -qr "$GITHUB_WORKSPACE/rust-toolchain.zip" .
+            cd "$GITHUB_WORKSPACE"
+            ls -lh rust-toolchain.zip
+          fi
 
       - name: Publish language extensions
         if: success()
@@ -123,6 +158,7 @@ jobs:
             gh release create "$TAG" --title "Language toolchains" --notes "Offline language packs for VS Code on Android"
           fi
           gh release upload "$TAG" go-toolchain.zip --clobber
+          if [ -f rust-toolchain.zip ]; then gh release upload "$TAG" rust-toolchain.zip --clobber; fi
           gh release view "$TAG" --json assets --jq '.assets[].name'
 
       - name: Build debug apk

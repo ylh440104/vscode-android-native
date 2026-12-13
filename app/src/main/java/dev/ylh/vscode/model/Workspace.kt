@@ -36,6 +36,7 @@ class Workspace(val root: File) {
         writeSeed("src/styles.css", cssSeed)
         writeSeed("go.mod", goModSeed)
         writeSeed("main.go", goSeed)
+        writeSeed("src/main.rs", rustSeed)
         revision++
     }
 
@@ -222,6 +223,16 @@ app.get("/", (request, response) => {
 app.listen(port, () => {
   console.log("server ready on port " + port);
 });
+""".trimIndent()
+
+    private val rustSeed = """
+fn greet(name: &str) -> String {
+    format!("Hello, {}", name)
+}
+
+fn main() {
+    println!("{}", greet("Visual Studio Code"));
+}
 """.trimIndent()
 
     private val goModSeed = """

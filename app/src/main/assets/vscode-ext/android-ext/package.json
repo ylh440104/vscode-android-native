@@ -2,7 +2,7 @@
   "name": "android-ext",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "android",
   "engines": {
     "vscode": "^1.80.0"
@@ -13,8 +13,10 @@
   "activationEvents": [
     "*",
     "onStartupFinished",
+    "onView:androidExt.list",
     "onCommand:androidExt.import",
-    "onCommand:androidExt.manage"
+    "onCommand:androidExt.manage",
+    "onCommand:androidExt.open"
   ],
   "main": "./extension.js",
   "browser": "./extension.js",
@@ -22,13 +24,45 @@
     "commands": [
       {
         "command": "androidExt.import",
-        "title": "%command.import%"
+        "title": "%command.import%",
+        "icon": "$(cloud-download)"
       },
       {
         "command": "androidExt.manage",
         "title": "%command.manage%"
+      },
+      {
+        "command": "androidExt.open",
+        "title": "%command.open%",
+        "icon": "$(extensions)"
       }
     ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "androidExt",
+          "title": "%container.title%",
+          "icon": "$(beaker)"
+        }
+      ]
+    },
+    "views": {
+      "androidExt": [
+        {
+          "id": "androidExt.list",
+          "name": "%view.name%"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "androidExt.import",
+          "when": "view == androidExt.list",
+          "group": "navigation"
+        }
+      ]
+    },
     "configuration": {
       "title": "%config.title%",
       "properties": {
