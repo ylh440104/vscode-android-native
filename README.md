@@ -1,32 +1,54 @@
 # VS Code for Android
 
-A native Android shell that hosts the real VS Code web workbench and serves it from a Kotlin
-backend. Everything that powers the editor runs on the device: no network, no Node, no JVM.
+A native Android app that hosts the official Microsoft VS Code 1.150.0 web workbench and backs it
+with a Kotlin engine. Everything runs on the device: no Node, no JVM, no network.
+
+The workbench assets are decompiled from the official Windows build (installer / portable archive,
+commit `c1c08d4bc3`): `out/vs`, `product.json` and the built-in extensions. The web entry bundle,
+localized nls bundles and media come from Microsoft's CDN pinned to the same commit.
 
 ## Architecture
 
 ```
 Android app (dev.ylh.vscode)
 └── WebView
-    └── VS Code web workbench 1.91.1 (official build, 77 built-in extensions)
+    └── VS Code web workbench 1.150.0 (official build)
         ├── android-fs    FileSystemProvider("android") -> /native/fs/*
-        ├── android-term  Pseudoterminal                -> /native/term/exec
-        ├── android-git   SCM provider, commit, push    -> /native/git/*
-        └── android-lsp   Language client (JSON-RPC)    -> /native/lsp/send, /native/lsp/poll
+        ├── android-term  Pseudoterminal on a persistent sh session -> /native/term/*
+        ├── android-git   SCM, history tree, branches, stash, tags, remote -> /native/git/*
+        ├── android-lsp   Language client (JSON-RPC) -> /native/lsp/send, /native/lsp/poll
+        ├── android-ext   Toolchain and store panel
+        └── android-task  Task provider with custom execution -> /native/term/*
 Native backend (Kotlin)
-├── NativeFs            list, stat, read, write, mkdir, delete, rename
+├── NativeFs            list, stat, read, write, mkdir, delete, rename, search
+├── NativeGit           JGit: status, log, branches, checkout, stage, commit, diff,
+│                       stash, tags, merge, fetch, pull, push
+├── ShellSession        persistent interactive sh session per terminal
 ├── NativeHttpServer    loopback HTTP on 127.0.0.1:8123
 ├── LspBridge           duplex message queue, file uri translation, process and tcp sessions
-├── GitRepo / GitWriter branch, status, log, blobs, trees, commits, index v2, refs
-├── GitHubClient        push through the github rest api
 ├── LanguageService     completion, hover, symbols, diagnostics for the built in server
 └── LspServer           in process language server used when no native server matches
 ```
 
-The WebView loads the workbench over `https://appassets.androidplatform.net` from APK assets.
-All native calls go through `http://127.0.0.1:8123/native/*`. Client to server messages are posted
-to `/native/lsp/send?language=<id>`, server to client messages are collected from
-`/native/lsp/poll`, which makes the transport duplex while staying on plain http.
+## Native features
+
+| area | implementation | endpoints |
+|---|---|---|
+| Explorer / editors | FileSystemProvider | `/native/fs/*` |
+| Search | native scanner registered as TextSearchProvider | `/native/fs/search` |
+| Terminal | persistent `/system/bin/sh` session, line editing in the pty | `/native/term/start|write|read|stop` |
+| Source control | SCM resource groups (staged / working tree) in tree mode | `/native/git/status` |
+| Commit history | collapsible tree: commits expand into changed files | `/native/git/log`, `/native/git/commit/files` |
+| Diffs | working tree, staged and per commit | `/native/git/diff` |
+| Branches | create, delete, checkout, merge | `/native/git/branch/*`, `/native/git/merge` |
+| Stash / tags | create, list, apply, pop, tag | `/native/git/stash`, `/native/git/tag*` |
+| Remote | origin setup, fetch, pull, push over JGit | `/native/git/remote|fetch|pull|push-remote` |
+| Tasks | TaskProvider with CustomExecution pseudoterminal | `/native/term/*` |
+| Language services | gopls, rust-analyzer, clangd or the built in server | `/native/lsp/*` |
+| Toolchains / store | go and rust packs, extension marketplace proxy | `/native/ext/*`, `/native/store/*` |
+| Localization | zh-cn / zh-tw / en picked from the system language | bundled nls bundles |
+
+Not implementable natively: debug adapters, remote development, cloud sync, AI/Copilot services.
 
 ## Language servers
 
