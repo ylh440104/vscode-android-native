@@ -57,6 +57,7 @@ jobs:
           rm -rf app/src/main/assets/vscode-official/out/vs/code/electron-utility
           rm -rf app/src/main/assets/vscode-official/out/vs/code/electron-sandbox
           cp "$SRC/product.json" app/src/main/assets/vscode-official/product.json
+          python3 tools/patch_product.py
           du -sh app/src/main/assets/vscode-official/out/vs
 
       - name: Fetch official web assets
