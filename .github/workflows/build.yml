@@ -261,3 +261,10 @@ jobs:
           name: vscode-android-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Publish apk to the release channel
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view apk > /dev/null 2>&1 || gh release create apk --title "apk" --notes "latest debug build" || true
+          gh release upload apk app/build/outputs/apk/debug/app-debug.apk --clobber
