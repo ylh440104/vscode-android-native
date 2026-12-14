@@ -1,0 +1,6 @@
+{
+  "displayName": "Android 任务",
+  "description": "原生任务运行器",
+  "command.run": "运行任务",
+  "task.command": "要执行的命令"
+}

@@ -428,9 +428,21 @@ async function applyTheme() {
   }
 }
 
+function probePreview() {
+  setTimeout(async function () {
+    try {
+      await vscode.commands.executeCommand('markdown.showPreview', vscode.Uri.parse('android:/README.md'));
+      console.log('[android-ext] markdown preview opened');
+    } catch (error) {
+      console.log('[android-ext] markdown preview failed ' + error);
+    }
+  }, 22000);
+}
+
 function activate(context) {
   console.log('[android-ext] ready');
   applyTheme();
+  probePreview();
 
   const provider = new ExtensionViewProvider(context);
   context.subscriptions.push(

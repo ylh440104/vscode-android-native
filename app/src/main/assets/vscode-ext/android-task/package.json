@@ -1,0 +1,44 @@
+{
+  "name": "android-task",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "publisher": "local",
+  "version": "1.0.0",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "activationEvents": [
+    "onStartupFinished",
+    "onCommand:androidTask.run"
+  ],
+  "main": "./extension.js",
+  "browser": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "androidTask.run",
+        "title": "%command.run%",
+        "icon": "$(play)"
+      }
+    ],
+    "taskDefinitions": [
+      {
+        "type": "android",
+        "required": [],
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "%task.command%"
+          }
+        }
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "androidTask.run"
+        }
+      ]
+    }
+  }
+}
