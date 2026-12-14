@@ -18,7 +18,7 @@ class ShellSession(private val root: File) {
     private val lock = Any()
 
     init {
-        val builder = ProcessBuilder("/system/bin/sh", "-i")
+        val builder = ProcessBuilder("/system/bin/sh")
         builder.directory(root)
         builder.redirectErrorStream(true)
         val environment = builder.environment()

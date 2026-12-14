@@ -87,6 +87,7 @@ function activate(context) {
     await vscode.tasks.executeTask(task);
   }));
 
+  console.log('[android-task] provider registered');
   context.subscriptions.push(vscode.tasks.registerTaskProvider('android', {
     provideTasks: function () {
       return [buildTask({ type: 'android', command: 'pwd' }, vscode.TaskScope.Workspace, '当前目录')];
