@@ -104,6 +104,9 @@ class ElectronActivity : ComponentActivity() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val url = request.url
                 val path = url.path ?: return null
+                if (url.host != "appassets.androidplatform.net" || path.contains("webview")) {
+                    Log.i("WebviewReq", url.toString())
+                }
                 if (url.host != "appassets.androidplatform.net") {
                     return null
                 }
