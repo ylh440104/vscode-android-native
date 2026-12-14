@@ -159,7 +159,7 @@
       ]
     },
     "views": {
-      "explorer": [
+      "androidAi": [
         {
           "id": "androidAi.chat",
           "type": "webview",
@@ -173,6 +173,15 @@
         {
           "id": "androidAi.models",
           "name": "AI 模型"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "androidAi",
+          "title": "AI",
+          "icon": "media/ai.svg"
         }
       ]
     }
