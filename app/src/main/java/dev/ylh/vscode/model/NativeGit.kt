@@ -363,7 +363,9 @@ class NativeGit(private val root: File) {
                     command.setRemoteBranchName(branch)
                 }
                 val result = command.call()
-                JSONObject().put("ok", result.isSuccessful).put("status", result.mergeResult?.mergeStatus?.name ?: "")
+                JSONObject()
+                    .put("ok", result.mergeResult != null)
+                    .put("status", result.mergeResult?.mergeStatus?.name ?: "")
             }.getOrElse { JSONObject().put("ok", false).put("error", it.message ?: "pull failed") }
         }
     }
@@ -378,7 +380,12 @@ class NativeGit(private val root: File) {
                     .setCredentialsProvider(credentials(token))
                     .add("refs/heads/" + name + ":refs/heads/" + name)
                     .call()
-                JSONObject().put("ok", result.isSuccessful)
+                val updates = result.remoteUpdates
+                val ok = updates.isNotEmpty() && updates.all {
+                    it.status == org.eclipse.jgit.transport.RemoteRefUpdate.Status.OK ||
+                        it.status == org.eclipse.jgit.transport.RemoteRefUpdate.Status.UP_TO_DATE
+                }
+                JSONObject().put("ok", ok)
             }.getOrElse { JSONObject().put("ok", false).put("error", it.message ?: "push failed") }
         }
     }
