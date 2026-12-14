@@ -110,6 +110,31 @@
         "command": "androidGit.createTag",
         "title": "%command.createTag%",
         "icon": "$(tag)"
+      },
+      {
+        "command": "androidGit.showCommitFile",
+        "title": "%command.showCommitFile%",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "androidGit.remoteSetup",
+        "title": "%command.remoteSetup%",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "androidGit.fetch",
+        "title": "%command.fetch%",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "androidGit.pull",
+        "title": "%command.pull%",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "androidGit.pushRemote",
+        "title": "%command.pushRemote%",
+        "icon": "$(cloud-upload)"
       }
     ],
     "views": {
@@ -149,6 +174,18 @@
         {
           "command": "androidGit.merge",
           "group": "1_android"
+        },
+        {
+          "command": "androidGit.pull",
+          "group": "2_sync"
+        },
+        {
+          "command": "androidGit.pushRemote",
+          "group": "2_sync"
+        },
+        {
+          "command": "androidGit.fetch",
+          "group": "2_sync"
         }
       ],
       "scm/resourceState/context": [
@@ -215,6 +252,21 @@
         },
         {
           "command": "androidGit.createTag"
+        },
+        {
+          "command": "androidGit.showCommitFile"
+        },
+        {
+          "command": "androidGit.remoteSetup"
+        },
+        {
+          "command": "androidGit.fetch"
+        },
+        {
+          "command": "androidGit.pull"
+        },
+        {
+          "command": "androidGit.pushRemote"
         }
       ]
     },

@@ -63,6 +63,10 @@ class NativeFs(
                 "/native/git/stash" -> gitStash(params)
                 "/native/git/tags" -> gitTags()
                 "/native/git/tag/create" -> gitTagCreate(params)
+                "/native/git/remote" -> gitRemote(params)
+                "/native/git/fetch" -> gitFetch(params)
+                "/native/git/pull" -> gitPull(params)
+                "/native/git/push-remote" -> gitPushRemote(params)
                 "/native/fs/search" -> search(params)
                 "/native/term/start" -> termStart()
                 "/native/term/write" -> termWrite(params)
@@ -211,6 +215,22 @@ class NativeFs(
     private fun termStop(params: Map<String, String>): WebResourceResponse {
         ShellSession.stop(params["session"] ?: "")
         return json(JSONObject().put("ok", true))
+    }
+
+    private fun gitRemote(params: Map<String, String>): WebResourceResponse {
+        return json(nativeGit().setRemote(params["owner"] ?: "", params["repo"] ?: ""))
+    }
+
+    private fun gitFetch(params: Map<String, String>): WebResourceResponse {
+        return json(nativeGit().fetch(params["token"] ?: ""))
+    }
+
+    private fun gitPull(params: Map<String, String>): WebResourceResponse {
+        return json(nativeGit().pull(params["token"] ?: "", params["branch"] ?: ""))
+    }
+
+    private fun gitPushRemote(params: Map<String, String>): WebResourceResponse {
+        return json(nativeGit().pushRemote(params["token"] ?: "", params["branch"] ?: ""))
     }
 
     private fun search(params: Map<String, String>): WebResourceResponse {

@@ -323,6 +323,66 @@ class NativeGit(private val root: File) {
         }
     }
 
+    fun setRemote(owner: String, name: String): JSONObject {
+        val repository = open() ?: return JSONObject().put("ok", false)
+        return repository.use { repo ->
+            runCatching {
+                val url = "https://github.com/" + owner + "/" + name + ".git"
+                val config = repo.config
+                config.setString("remote", "origin", "url", url)
+                config.setString("remote", "origin", "fetch", "+refs/heads/*:refs/remotes/origin/*")
+                config.save()
+                JSONObject().put("ok", true).put("url", url)
+            }.getOrElse { JSONObject().put("ok", false).put("error", it.message ?: "set remote failed") }
+        }
+    }
+
+    private fun credentials(token: String) = org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider(token, "")
+
+    fun fetch(token: String): JSONObject {
+        val repository = open() ?: return JSONObject().put("ok", false)
+        return repository.use { repo ->
+            runCatching {
+                Git(repo).fetch()
+                    .setRemote("origin")
+                    .setCredentialsProvider(credentials(token))
+                    .call()
+                JSONObject().put("ok", true)
+            }.getOrElse { JSONObject().put("ok", false).put("error", it.message ?: "fetch failed") }
+        }
+    }
+
+    fun pull(token: String, branch: String): JSONObject {
+        val repository = open() ?: return JSONObject().put("ok", false)
+        return repository.use { repo ->
+            runCatching {
+                val command = Git(repo).pull()
+                    .setRemote("origin")
+                    .setCredentialsProvider(credentials(token))
+                if (branch.isNotBlank()) {
+                    command.setRemoteBranchName(branch)
+                }
+                val result = command.call()
+                JSONObject().put("ok", result.isSuccessful).put("status", result.mergeResult?.mergeStatus?.name ?: "")
+            }.getOrElse { JSONObject().put("ok", false).put("error", it.message ?: "pull failed") }
+        }
+    }
+
+    fun pushRemote(token: String, branch: String): JSONObject {
+        val repository = open() ?: return JSONObject().put("ok", false)
+        return repository.use { repo ->
+            runCatching {
+                val name = if (branch.isNotBlank()) branch else repo.branch
+                val result = Git(repo).push()
+                    .setRemote("origin")
+                    .setCredentialsProvider(credentials(token))
+                    .add("refs/heads/" + name + ":refs/heads/" + name)
+                    .call()
+                JSONObject().put("ok", result.isSuccessful)
+            }.getOrElse { JSONObject().put("ok", false).put("error", it.message ?: "push failed") }
+        }
+    }
+
     fun commitFiles(hash: String): JSONArray {
         val repository = open() ?: return JSONArray()
         return repository.use { repo ->

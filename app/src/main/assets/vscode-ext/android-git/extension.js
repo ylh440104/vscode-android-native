@@ -44,7 +44,23 @@ class HistoryProvider {
 
   async getChildren(element) {
     if (element) {
-      return [];
+      if (!element.hash) {
+        return [];
+      }
+      const result = await call('/native/git/commit/files?hash=' + encodeURIComponent(element.hash));
+      const files = result.files || [];
+      return files.map(function (file) {
+        const item = new vscode.TreeItem(file.path, vscode.TreeItemCollapsibleState.None);
+        item.description = file.changeType;
+        item.iconPath = new vscode.ThemeIcon('file');
+        item.contextValue = 'androidGitCommitFile';
+        item.command = {
+          command: 'androidGit.showCommitFile',
+          title: 'Show file diff',
+          arguments: [element.hash, file.path]
+        };
+        return item;
+      });
     }
     const result = await call('/native/git/log?limit=100');
     this.commits = result.commits || [];
@@ -52,16 +68,11 @@ class HistoryProvider {
     this.branch = status.branch || '';
     return this.commits.map(function (commit) {
       const refs = (commit.refs || []).join(', ');
-      const item = new vscode.TreeItem(commit.subject || commit.shortHash, vscode.TreeItemCollapsibleState.None);
+      const item = new vscode.TreeItem(commit.subject || commit.shortHash, vscode.TreeItemCollapsibleState.Collapsed);
       item.description = commit.shortHash + (refs ? '  ' + refs : '');
       item.tooltip = commit.message + '\n' + commit.author + '  ' + new Date(commit.time).toLocaleString();
       item.iconPath = new vscode.ThemeIcon('git-commit');
       item.contextValue = 'androidGitCommit';
-      item.command = {
-        command: 'androidGit.openCommit',
-        title: 'Open commit',
-        arguments: [commit.hash]
-      };
       item.hash = commit.hash;
       return item;
     });
@@ -252,6 +263,78 @@ function activate(context) {
       '&branch=' + encodeURIComponent(branch) +
       '&token=' + encodeURIComponent(token) +
       '&message=' + encodeURIComponent(message));
+    if (result && result.ok) {
+      vscode.window.showInformationMessage('已推送');
+    } else {
+      vscode.window.showErrorMessage('推送失败: ' + (result.error || 'unknown'));
+    }
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.showCommitFile', async function (hash, path) {
+    await openDiff(path, hash, false);
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.remoteSetup', async function () {
+    const configuration = vscode.workspace.getConfiguration('androidGit');
+    const owner = await vscode.window.showInputBox({ prompt: 'GitHub 用户名', value: configuration.get('owner', '') });
+    if (!owner) {
+      return;
+    }
+    const repo = await vscode.window.showInputBox({ prompt: 'GitHub 仓库名', value: configuration.get('repo', '') });
+    if (!repo) {
+      return;
+    }
+    const result = await call('/native/git/remote?owner=' + encodeURIComponent(owner) + '&repo=' + encodeURIComponent(repo));
+    if (result && result.ok) {
+      await configuration.update('owner', owner, vscode.ConfigurationTarget.Global);
+      await configuration.update('repo', repo, vscode.ConfigurationTarget.Global);
+      vscode.window.showInformationMessage('远程仓库已设置为 ' + result.url);
+    } else {
+      vscode.window.showErrorMessage('设置远程失败: ' + (result.error || 'unknown'));
+    }
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.fetch', async function () {
+    const token = vscode.workspace.getConfiguration('androidGit').get('token', '');
+    if (!token) {
+      vscode.window.showErrorMessage('请先设置 androidGit.token');
+      return;
+    }
+    const result = await call('/native/git/fetch?token=' + encodeURIComponent(token));
+    if (result && result.ok) {
+      vscode.window.showInformationMessage('已获取远程更新');
+    } else {
+      vscode.window.showErrorMessage('获取失败: ' + (result.error || 'unknown'));
+    }
+    await refresh();
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.pull', async function () {
+    const configuration = vscode.workspace.getConfiguration('androidGit');
+    const token = configuration.get('token', '');
+    const branch = configuration.get('branch', 'main') || 'main';
+    if (!token) {
+      vscode.window.showErrorMessage('请先设置 androidGit.token');
+      return;
+    }
+    const result = await call('/native/git/pull?token=' + encodeURIComponent(token) + '&branch=' + encodeURIComponent(branch));
+    if (result && result.ok) {
+      vscode.window.showInformationMessage('已拉取');
+    } else {
+      vscode.window.showErrorMessage('拉取失败: ' + (result.error || result.status || 'unknown'));
+    }
+    await refresh();
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.pushRemote', async function () {
+    const configuration = vscode.workspace.getConfiguration('androidGit');
+    const token = configuration.get('token', '');
+    const branch = configuration.get('branch', 'main') || 'main';
+    if (!token) {
+      vscode.window.showErrorMessage('请先设置 androidGit.token');
+      return;
+    }
+    const result = await call('/native/git/push-remote?token=' + encodeURIComponent(token) + '&branch=' + encodeURIComponent(branch));
     if (result && result.ok) {
       vscode.window.showInformationMessage('已推送');
     } else {

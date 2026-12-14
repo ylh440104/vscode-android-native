@@ -24,5 +24,10 @@
   "command.stashSave": "暂存更改",
   "command.stashApply": "应用暂存",
   "command.stashPop": "弹出暂存",
-  "command.createTag": "创建标签"
+  "command.createTag": "创建标签",
+  "command.showCommitFile": "查看该文件差异",
+  "command.remoteSetup": "设置远程仓库",
+  "command.fetch": "获取远程",
+  "command.pull": "拉取",
+  "command.pushRemote": "推送到远程"
 }
