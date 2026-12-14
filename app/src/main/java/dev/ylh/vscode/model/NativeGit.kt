@@ -227,10 +227,6 @@ class NativeGit(private val root: File) {
                         command.setNewTree(treeIterator(repo, parsed.tree.id.name))
                     } else if (staged) {
                         command.setCached(true)
-                    } else {
-                        val head = runCatching { repo.parseCommit(repo.resolve(Constants.HEAD)) }.getOrNull()
-                        command.setOldTree(treeIterator(repo, head?.tree?.id?.name))
-                        command.setNewTree(org.eclipse.jgit.treewalk.FileTreeIterator(repo))
                     }
                     if (path.isNotBlank()) {
                         command.setPathFilter(org.eclipse.jgit.treewalk.filter.PathFilter.create(path))
