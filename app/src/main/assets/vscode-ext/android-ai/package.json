@@ -1,0 +1,55 @@
+{
+  "name": "android-ai",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "publisher": "local",
+  "version": "1.0.0",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "activationEvents": [
+    "onStartupFinished",
+    "onCommand:androidAi.open",
+    "onCommand:androidAi.settings"
+  ],
+  "main": "./extension.js",
+  "browser": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "androidAi.open",
+        "title": "%command.open%",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "androidAi.settings",
+        "title": "%command.settings%",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "androidAi.inlineToggle",
+        "title": "%command.inlineToggle%"
+      },
+      {
+        "command": "androidAi.explainSelection",
+        "title": "%command.explainSelection%"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "androidAi.open"
+        },
+        {
+          "command": "androidAi.settings"
+        },
+        {
+          "command": "androidAi.inlineToggle"
+        },
+        {
+          "command": "androidAi.explainSelection"
+        }
+      ]
+    }
+  }
+}

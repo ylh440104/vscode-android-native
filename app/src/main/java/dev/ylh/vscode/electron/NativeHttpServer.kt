@@ -101,6 +101,8 @@ class NativeHttpServer(
                     path == "/native/store/list" -> storeList()
                     path == "/native/store/remove" -> storeRemove(params)
                     path == "/native/store/upload" -> storeUpload(params, body)
+                    path == "/native/ai/config" -> aiConfig(body)
+                    path == "/native/ai/chat" -> aiChat(body)
                     path == "/native/gallery" -> galleryQuery(body)
                     path.startsWith("/native/gallery/") -> galleryResource(path, body)
                     path.startsWith("/native/unpkg/") -> galleryUnpack(path)
@@ -282,6 +284,22 @@ class NativeHttpServer(
         val response = fs.handle(path, query)
         val body = runCatching { response.data?.readBytes() ?: ByteArray(0) }.getOrDefault(ByteArray(0))
         return Payload(response.statusCode, response.mimeType ?: "application/json", body)
+    }
+
+    private fun aiConfig(body: ByteArray): Payload {
+        val text = body.toString(Charsets.UTF_8)
+        if (text.isNotBlank()) {
+            runCatching { AiClient.saveConfig(root, JSONObject(text)) }
+        }
+        return Payload(200, "application/json", AiClient.loadConfig(root).toString().toByteArray())
+    }
+
+    private fun aiChat(body: ByteArray): Payload {
+        val request = runCatching { JSONObject(body.toString(Charsets.UTF_8)) }.getOrNull()
+            ?: return Payload(400, "application/json", "{\"ok\":false,\"error\":\"invalid body\"}".toByteArray())
+        val messages = request.optJSONArray("messages") ?: JSONArray()
+        val maxTokens = request.optInt("maxTokens", 0)
+        return Payload(200, "application/json", AiClient.chat(root, messages, maxTokens).toString().toByteArray())
     }
 
     private fun writeFile(params: Map<String, String>, body: ByteArray): Payload {
