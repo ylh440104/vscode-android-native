@@ -161,6 +161,16 @@
     "views": {
       "explorer": [
         {
+          "id": "androidAi.chat",
+          "type": "webview",
+          "name": "AI 助手"
+        },
+        {
+          "id": "androidAi.form",
+          "type": "webview",
+          "name": "AI 模型设置"
+        },
+        {
           "id": "androidAi.models",
           "name": "AI 模型"
         }

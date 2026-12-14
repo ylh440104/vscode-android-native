@@ -664,6 +664,84 @@ async function editProviderFlow(existing) {
   await refreshModelTree();
 }
 
+class ModelFormViewProvider {
+  constructor(extensionUri) {
+    this.extensionUri = extensionUri;
+  }
+
+  resolveWebviewView(view) {
+    this.view = view;
+    view.webview.options = { enableScripts: true };
+    const base = String(this.extensionUri).replace(/\/$/, "");
+    fetch(base + "/panel.html", { cache: "no-store" })
+      .then(function (response) { return response.text(); })
+      .then(function (html) {
+        view.webview.html = html;
+      })
+      .catch(function (error) {
+        view.webview.html = "<html><body><p>加载失败: " + error + "</p></body></html>";
+      });
+    view.webview.onDidReceiveMessage(async function (message) {
+      if (message.type === "ready") {
+        const data = await nativeJson("/native/ai/providers");
+        view.webview.postMessage({ type: "providers", data: data });
+      } else if (message.type === "save") {
+        const data = await nativeJson("/native/ai/providers", { action: "save", provider: message.provider });
+        view.webview.postMessage({ type: "providers", data: data });
+        view.webview.postMessage({ type: "notice", text: "已保存" });
+        await refreshModelTree();
+      } else if (message.type === "delete") {
+        const data = await nativeJson("/native/ai/providers", { action: "delete", id: message.id });
+        view.webview.postMessage({ type: "providers", data: data });
+        await refreshModelTree();
+      } else if (message.type === "activate") {
+        const data = await nativeJson("/native/ai/providers", { action: "activate", id: message.id });
+        view.webview.postMessage({ type: "providers", data: data });
+        await refreshModelTree();
+      } else if (message.type === "test") {
+        const result = await nativeJson("/native/ai/test", { id: message.id });
+        view.webview.postMessage({ type: "tested", ok: Boolean(result && result.ok), error: result && result.error });
+        const data = await nativeJson("/native/ai/providers");
+        view.webview.postMessage({ type: "providers", data: data });
+      } else if (message.type === "import") {
+        const data = await nativeJson("/native/ai/providers", { action: "import", text: message.text });
+        view.webview.postMessage({ type: "providers", data: data });
+        view.webview.postMessage({ type: "notice", text: "导入完成" });
+        await refreshModelTree();
+      } else if (message.type === "importFile") {
+        await importFromFile(null);
+        const data = await nativeJson("/native/ai/providers");
+        view.webview.postMessage({ type: "providers", data: data });
+        await refreshModelTree();
+      }
+    });
+  }
+}
+
+class ChatViewProvider {
+  resolveWebviewView(view) {
+    this.view = view;
+    view.webview.options = { enableScripts: true };
+    view.webview.html = chatHtml();
+    view.webview.onDidReceiveMessage(async function (message) {
+      if (message.type === "ready") {
+        const config = await nativeJson("/native/ai/config");
+        view.webview.postMessage({ type: "config", config: config });
+      } else if (message.type === "send") {
+        await agentRun(view, message.text, Boolean(message.withContext));
+      } else if (message.type === "clear") {
+        history = [];
+      } else if (message.type === "insert") {
+        await insertText(message.text || "");
+      } else if (message.type === "settings") {
+        await vscode.commands.executeCommand("androidAi.form.focus");
+      } else if (message.type === "importFile") {
+        await importFromFile(view);
+      }
+    });
+  }
+}
+
 function activate(context) {
   inlineEnabled = Boolean(context.globalState.get('androidAi.inlineEnabled', false));
   aiStatusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 120);
@@ -674,11 +752,14 @@ function activate(context) {
   context.subscriptions.push(aiStatusBar);
 
   context.subscriptions.push(vscode.commands.registerCommand('androidAi.open', function () {
+    return vscode.commands.executeCommand('androidAi.chat.focus');
+  }));
+  context.subscriptions.push(vscode.commands.registerCommand('androidAi.openPanel', function () {
     if (panel) {
       panel.reveal();
       return;
     }
-    panel = vscode.window.createWebviewPanel('androidAi', 'AI 助手', vscode.ViewColumn.Beside, {
+    panel = vscode.window.createWebviewPanel('androidAi', 'AI 助手', vscode.ViewColumn.Active, {
       enableScripts: true,
       retainContextWhenHidden: true
     });
@@ -730,6 +811,9 @@ function activate(context) {
     }
   }));
 
+  context.subscriptions.push(vscode.window.registerWebviewViewProvider("androidAi.form", new ModelFormViewProvider(context.extensionUri)));
+  context.subscriptions.push(vscode.window.registerWebviewViewProvider("androidAi.chat", new ChatViewProvider()));
+
   modelTreeView = vscode.window.createTreeView("androidAi.models", {
     treeDataProvider: modelTree,
     showCollapseAll: false
@@ -780,7 +864,7 @@ function activate(context) {
     await refreshModelTree();
   }));
   context.subscriptions.push(vscode.commands.registerCommand("androidAi.focusChat", function () {
-    return vscode.commands.executeCommand("androidAi.open");
+    return vscode.commands.executeCommand("androidAi.chat.focus");
   }));
   context.subscriptions.push(vscode.commands.registerCommand("androidAi.focusModels", function () {
     return vscode.commands.executeCommand("androidAi.models.focus");
