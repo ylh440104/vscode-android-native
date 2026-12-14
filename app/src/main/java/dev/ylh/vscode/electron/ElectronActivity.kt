@@ -45,9 +45,7 @@ class ElectronActivity : ComponentActivity() {
         toolchains = ToolchainManager(this)
         val workspaceRoot = File(filesDir, "workspace")
         dev.ylh.vscode.model.Workspace(workspaceRoot).ensureSeed()
-        if (!dev.ylh.vscode.model.GitRepo(workspaceRoot).isRepository()) {
-            dev.ylh.vscode.model.GitRepo(workspaceRoot).init()
-        }
+        dev.ylh.vscode.model.NativeGit(workspaceRoot).init()
         val rustToolchain = toolchains.toolchainFor("rust")
         val rustSysroot = rustToolchain?.sysroot()
         if (rustSysroot != null) {

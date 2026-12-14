@@ -38,6 +38,15 @@ class NativeGit(private val root: File) {
 
     fun init(): Boolean {
         if (isRepository()) {
+            val index = File(root, ".git/index")
+            if (index.exists()) {
+                val readable = runCatching {
+                    open()?.use { it.readDirCache()?.entryCount }
+                }.getOrNull()
+                if (readable == null) {
+                    index.delete()
+                }
+            }
             return true
         }
         return runCatching {

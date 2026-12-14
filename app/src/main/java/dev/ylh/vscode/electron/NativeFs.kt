@@ -1,9 +1,7 @@
 package dev.ylh.vscode.electron
 
 import android.util.Log
-import dev.ylh.vscode.model.GitRepo
 import dev.ylh.vscode.model.NativeGit
-import dev.ylh.vscode.model.GitWriter
 import android.webkit.WebResourceResponse
 import org.json.JSONArray
 import org.json.JSONObject
