@@ -199,40 +199,27 @@ html = """<!DOCTYPE html>
 </script>
 <script>
 (function () {
-  var anchors = {};
-  var lastScan = 0;
-  function scan() {
-    anchors = {};
-    var all = document.querySelectorAll('[style*="anchor-name"]');
-    for (var i = 0; i < all.length; i++) {
-      var name = all[i].style.getPropertyValue("anchor-name");
-      if (name) {
-        anchors[name.trim()] = all[i];
-      }
-    }
-    lastScan = Date.now();
-  }
   function position() {
     var contents = document.querySelectorAll(".webview-overlay-content");
     if (contents.length > 0) {
-      if (Date.now() - lastScan > 2000) {
-        scan();
-      }
+      var anchors = document.querySelectorAll(".part.sidebar [role=document][tabindex='0'], .part.auxiliarybar [role=document][tabindex='0'], .part.panel [role=document][tabindex='0']");
+      var used = {};
       for (var i = 0; i < contents.length; i++) {
         var el = contents[i];
-        var name = (el.style.getPropertyValue("position-anchor") || "").trim();
         var target = null;
-        if (name && anchors[name]) {
-          target = anchors[name];
+        var pid = el.dataset ? el.dataset.parentFlowToElementId : "";
+        if (pid) {
+          target = document.getElementById(pid);
         }
-        if (!target && el.dataset && el.dataset.parentFlowToElementId) {
-          target = document.getElementById(el.dataset.parentFlowToElementId);
-        }
-        if (!target) {
-          if (Date.now() - lastScan > 250) {
-            scan();
-            if (name && anchors[name]) {
-              target = anchors[name];
+        if (!target && anchors.length > 0) {
+          for (var j = 0; j < anchors.length; j++) {
+            if (!used[j] && anchors[j].getClientRects().length > 0) {
+              var candidate = anchors[j].getBoundingClientRect();
+              if (candidate.width > 0 && candidate.height > 0) {
+                used[j] = true;
+                target = anchors[j];
+                break;
+              }
             }
           }
         }
