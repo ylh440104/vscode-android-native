@@ -206,7 +206,7 @@ class NativeGit(private val root: File) {
         val repository = open() ?: return ""
         return repository.use { repo ->
             val output = ByteArrayOutputStream()
-            runCatching {
+            val failure = runCatching {
                 DiffFormatter(output).use { formatter ->
                     formatter.setRepository(repo)
                     if (commit.isNotBlank()) {
@@ -222,6 +222,9 @@ class NativeGit(private val root: File) {
                         command.call().forEach { entry -> formatter.format(entry) }
                     }
                 }
+            }.exceptionOrNull()
+            if (failure != null) {
+                output.write(("diff error: " + failure + "\n").toByteArray())
             }
             String(output.toByteArray(), Charsets.UTF_8)
         }
