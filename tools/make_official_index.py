@@ -26,6 +26,7 @@ product = {
         "workbench.startupEditor": "none",
         "workbench.tips.enabled": False,
         "window.autoDetectColorScheme": False,
+        "scm.defaultViewMode": "tree",
         "workbench.welcomePage.walkthroughs.openOnInstall": False
     },
     "additionalBuiltinExtensions": [],

@@ -3,12 +3,14 @@
   "displayName": "%displayName%",
   "description": "%description%",
   "publisher": "local",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "engines": {
     "vscode": "^1.80.0"
   },
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onView:androidGit.history",
+    "onCommand:androidGit.refresh"
   ],
   "main": "./extension.js",
   "browser": "./extension.js",
@@ -16,43 +18,148 @@
     "commands": [
       {
         "command": "androidGit.refresh",
-        "title": "%refresh.title%"
+        "title": "%command.refresh%",
+        "icon": "$(refresh)"
       },
       {
-        "command": "androidGit.init",
-        "title": "%init.title%"
-      },
-      {
-        "command": "androidGit.commit",
-        "title": "%commit.title%"
+        "command": "androidGit.checkout",
+        "title": "%command.checkout%",
+        "icon": "$(git-branch)"
       },
       {
         "command": "androidGit.push",
-        "title": "%push.title%"
+        "title": "%command.push%",
+        "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "androidGit.commit",
+        "title": "%command.commit%",
+        "icon": "$(check)"
+      },
+      {
+        "command": "androidGit.stage",
+        "title": "%command.stage%",
+        "icon": "$(add)"
+      },
+      {
+        "command": "androidGit.stageAll",
+        "title": "%command.stageAll%",
+        "icon": "$(add)"
+      },
+      {
+        "command": "androidGit.unstage",
+        "title": "%command.unstage%",
+        "icon": "$(remove)"
+      },
+      {
+        "command": "androidGit.unstageAll",
+        "title": "%command.unstageAll%",
+        "icon": "$(remove)"
+      },
+      {
+        "command": "androidGit.discard",
+        "title": "%command.discard%",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "androidGit.diff",
+        "title": "%command.diff%",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "androidGit.showCommit",
+        "title": "%command.showCommit%",
+        "icon": "$(git-commit)"
       }
     ],
+    "views": {
+      "scm": [
+        {
+          "id": "androidGit.history",
+          "name": "%view.history%"
+        }
+      ]
+    },
+    "menus": {
+      "scm/title": [
+        {
+          "command": "androidGit.refresh",
+          "group": "navigation"
+        },
+        {
+          "command": "androidGit.checkout",
+          "group": "navigation"
+        },
+        {
+          "command": "androidGit.push",
+          "group": "navigation"
+        }
+      ],
+      "scm/resourceState/context": [
+        {
+          "command": "androidGit.stage",
+          "group": "1_android"
+        },
+        {
+          "command": "androidGit.unstage",
+          "group": "1_android"
+        },
+        {
+          "command": "androidGit.diff",
+          "group": "1_android"
+        },
+        {
+          "command": "androidGit.discard",
+          "group": "2_android"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "androidGit.showCommit",
+          "when": "view == androidGit.history && viewItem == androidGitCommit",
+          "group": "inline"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "androidGit.stageAll"
+        },
+        {
+          "command": "androidGit.unstageAll"
+        },
+        {
+          "command": "androidGit.refresh"
+        },
+        {
+          "command": "androidGit.checkout"
+        },
+        {
+          "command": "androidGit.push"
+        }
+      ]
+    },
     "configuration": {
       "title": "Android Git",
       "properties": {
         "androidGit.owner": {
           "type": "string",
           "default": "",
-          "description": "%owner.description%"
+          "description": "%config.owner%"
         },
         "androidGit.repo": {
           "type": "string",
           "default": "",
-          "description": "%repo.description%"
+          "description": "%config.repo%"
         },
         "androidGit.token": {
           "type": "string",
           "default": "",
-          "description": "%token.description%"
+          "description": "%config.token%"
         },
         "androidGit.branch": {
           "type": "string",
           "default": "main",
-          "description": "%branch.description%"
+          "description": "%config.branch%"
         }
       }
     }

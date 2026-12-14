@@ -20,49 +20,222 @@ async function call(path) {
   return text ? JSON.parse(text) : {};
 }
 
+async function callText(path) {
+  const base = await nativeBase();
+  const response = await fetch(base + path, { cache: 'no-store' });
+  return response.text();
+}
+
+class HistoryProvider {
+  constructor() {
+    this.emitter = new vscode.EventEmitter();
+    this.onDidChangeTreeData = this.emitter.event;
+    this.commits = [];
+    this.branch = '';
+  }
+
+  refresh() {
+    this.emitter.fire();
+  }
+
+  getTreeItem(item) {
+    return item;
+  }
+
+  async getChildren(element) {
+    if (element) {
+      return [];
+    }
+    const result = await call('/native/git/log?limit=100');
+    this.commits = result.commits || [];
+    const status = await call('/native/git/status');
+    this.branch = status.branch || '';
+    return this.commits.map(function (commit) {
+      const refs = (commit.refs || []).join(', ');
+      const item = new vscode.TreeItem(commit.subject || commit.shortHash, vscode.TreeItemCollapsibleState.None);
+      item.description = commit.shortHash + (refs ? '  ' + refs : '');
+      item.tooltip = commit.message + '\n' + commit.author + '  ' + new Date(commit.time).toLocaleString();
+      item.iconPath = new vscode.ThemeIcon('git-commit');
+      item.contextValue = 'androidGitCommit';
+      item.command = {
+        command: 'androidGit.showCommit',
+        title: 'Show commit',
+        arguments: [commit.hash]
+      };
+      item.hash = commit.hash;
+      return item;
+    });
+  }
+}
+
+class DiffProvider {
+  constructor() {
+    this.emitter = new vscode.EventEmitter();
+    this.onDidChangeEmitter = this.emitter;
+    this.onDidChange = this.emitter.event;
+    this.cache = new Map();
+  }
+
+  async provideTextDocumentContent(uri) {
+    const params = new URLSearchParams(uri.query);
+    const path = params.get('path') || '';
+    const commit = params.get('commit') || '';
+    const staged = params.get('staged') || 'false';
+    const key = commit + '|' + path + '|' + staged;
+    if (!this.cache.has(key)) {
+      const body = await callText('/native/git/diff?path=' + encodeURIComponent(path) +
+        '&staged=' + encodeURIComponent(staged) +
+        '&commit=' + encodeURIComponent(commit));
+      this.cache.set(key, body || '');
+    }
+    return this.cache.get(key);
+  }
+}
+
+async function openDiff(path, commit, staged) {
+  const query = 'path=' + encodeURIComponent(path || '') +
+    '&commit=' + encodeURIComponent(commit || '') +
+    '&staged=' + encodeURIComponent(staged ? 'true' : 'false');
+  const label = commit ? commit.slice(0, 8) : (path || 'workspace') + (staged ? ' (staged)' : '');
+  const uri = vscode.Uri.parse('android-git-diff:diff?' + query);
+  const document = await vscode.workspace.openTextDocument(uri);
+  await vscode.window.showTextDocument(document, { preview: true });
+}
+
 function activate(context) {
   const root = vscode.Uri.parse('android:/');
   const scm = vscode.scm.createSourceControl('android-git', 'Git', root);
-  scm.inputBox.placeholder = 'Message (native commit is read only)';
-  const changes = scm.createResourceGroup('workingTree', 'Changes');
+  scm.inputBox.placeholder = '提交信息';
+  const staged = scm.createResourceGroup('index', '暂存的更改');
+  const changes = scm.createResourceGroup('workingTree', '更改');
+  const history = new HistoryProvider();
+  const diffProvider = new DiffProvider();
+  const tree = vscode.window.createTreeView('androidGit.history', {
+    treeDataProvider: history,
+    showCollapseAll: false
+  });
   const branchItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   branchItem.text = '$(git-branch) git';
-  branchItem.command = 'workbench.view.scm';
+  branchItem.command = 'androidGit.checkout';
   branchItem.show();
 
   async function refresh() {
     try {
       const status = await call('/native/git/status');
       if (!status.isRepository) {
-        branchItem.text = '$(git-branch) no repository';
-        changes.label = 'Changes';
+        branchItem.text = '$(git-branch) 无仓库';
+        staged.label = '暂存的更改';
+        changes.label = '更改';
+        staged.resourceStates = [];
         changes.resourceStates = [];
+        history.refresh();
         return;
       }
-      branchItem.text = '$(git-branch) ' + status.branch + '  ' + status.changes.length;
-      changes.label = 'Changes (' + status.changes.length + ')';
-      changes.resourceStates = (status.changes || []).map(function (change) {
+      branchItem.text = '$(git-branch) ' + status.branch + '  ' + (status.changes || []).length;
+      const all = status.changes || [];
+      const stagedChanges = all.filter(function (change) { return change.staged; });
+      const workingChanges = all.filter(function (change) { return !change.staged; });
+      staged.label = '暂存的更改 (' + stagedChanges.length + ')';
+      changes.label = '更改 (' + workingChanges.length + ')';
+      staged.resourceStates = stagedChanges.map(function (change) {
+        return { resourceUri: vscode.Uri.parse('android:/' + change.path), decorations: { tooltip: change.kind } };
+      });
+      changes.resourceStates = workingChanges.map(function (change) {
         const decorations = { tooltip: change.kind };
         if (change.kind === 'D') {
           decorations.strikeThrough = true;
         }
+        if (change.kind === 'U') {
+          decorations.tooltip = '未跟踪';
+        }
         return { resourceUri: vscode.Uri.parse('android:/' + change.path), decorations: decorations };
       });
+      history.refresh();
     } catch (error) {
       console.log('[android-git] refresh failed ' + error);
     }
   }
 
+  function relativePath(uri) {
+    if (!uri) {
+      return '';
+    }
+    return uri.path.replace(/^\//, '');
+  }
+
+  context.subscriptions.push(tree);
+  context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider('android-git-diff', diffProvider));
   context.subscriptions.push(vscode.commands.registerCommand('androidGit.refresh', refresh));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.stage', async function (uri) {
+    await call('/native/git/stage?path=' + encodeURIComponent(relativePath(uri)));
+    await refresh();
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.stageAll', async function () {
+    await call('/native/git/stage?path=');
+    await refresh();
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.unstage', async function (uri) {
+    await call('/native/git/unstage?path=' + encodeURIComponent(relativePath(uri)));
+    await refresh();
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.unstageAll', async function () {
+    await call('/native/git/unstage?path=');
+    await refresh();
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.discard', async function (uri) {
+    const answer = await vscode.window.showWarningMessage('确定丢弃 ' + relativePath(uri) + ' 的更改？', { modal: true }, '丢弃');
+    if (answer !== '丢弃') {
+      return;
+    }
+    await call('/native/git/discard?path=' + encodeURIComponent(relativePath(uri)));
+    await refresh();
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.diff', async function (uri) {
+    await openDiff(relativePath(uri), '', false);
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.showCommit', async function (hash) {
+    await openDiff('', hash, false);
+  }));
+
   context.subscriptions.push(vscode.commands.registerCommand('androidGit.commit', async function () {
     const message = scm.inputBox.value || 'Update from VS Code for Android';
-    const result = await call('/native/git/commit?message=' + encodeURIComponent(message) + '&author=' + encodeURIComponent('android') + '&email=' + encodeURIComponent('android@localhost'));
+    await call('/native/git/stage?path=');
+    const result = await call('/native/git/commit?message=' + encodeURIComponent(message) +
+      '&author=' + encodeURIComponent('android') +
+      '&email=' + encodeURIComponent('android@localhost'));
     if (result && result.ok) {
       scm.inputBox.value = '';
       await refresh();
+    } else {
+      vscode.window.showErrorMessage('提交失败: ' + (result.error || 'unknown'));
     }
   }));
-  scm.acceptInputCommand = { command: 'androidGit.commit', title: 'Commit' };
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.checkout', async function () {
+    const info = await call('/native/git/branches');
+    const branches = info.branches || [];
+    const items = branches.map(function (branch) {
+      return { label: branch.name, description: branch.hash.slice(0, 8) + (branch.name === info.current ? '  (当前)' : '') };
+    });
+    const picked = await vscode.window.showQuickPick(items, { placeHolder: '切换分支' });
+    if (!picked) {
+      return;
+    }
+    const result = await call('/native/git/checkout?name=' + encodeURIComponent(picked.label));
+    if (result && result.ok) {
+      await refresh();
+    } else {
+      vscode.window.showErrorMessage('切换失败: ' + (result.error || 'unknown'));
+    }
+  }));
+
   context.subscriptions.push(vscode.commands.registerCommand('androidGit.push', async function () {
     const configuration = vscode.workspace.getConfiguration('androidGit');
     const owner = configuration.get('owner', '');
@@ -70,7 +243,7 @@ function activate(context) {
     const token = configuration.get('token', '');
     const branch = configuration.get('branch', 'main') || 'main';
     if (!owner || !repo || !token) {
-      vscode.window.showErrorMessage('Set androidGit.owner, androidGit.repo and androidGit.token in Settings first.');
+      vscode.window.showErrorMessage('请先在设置中填写 androidGit.owner、androidGit.repo、androidGit.token');
       return;
     }
     const message = scm.inputBox.value || 'Update from VS Code for Android';
@@ -80,17 +253,17 @@ function activate(context) {
       '&token=' + encodeURIComponent(token) +
       '&message=' + encodeURIComponent(message));
     if (result && result.ok) {
-      vscode.window.showInformationMessage('Pushed to ' + owner + '/' + repo + ':' + branch + ' (' + result.commit.substring(0, 7) + ')');
+      vscode.window.showInformationMessage('已推送');
     } else {
-      vscode.window.showErrorMessage('Push failed: ' + (result && result.error ? result.error : 'unknown'));
+      vscode.window.showErrorMessage('推送失败: ' + (result.error || 'unknown'));
     }
   }));
-  context.subscriptions.push(vscode.commands.registerCommand('androidGit.init', async function () {
-    await call('/native/git/init');
-    await refresh();
-  }));
-  setTimeout(refresh, 3000);
-  setInterval(refresh, 15000);
+
+  scm.acceptInputCommand = { command: 'androidGit.commit', title: '提交' };
+  branchItem.command = 'androidGit.checkout';
+  refresh();
+  const timer = setInterval(refresh, 15000);
+  context.subscriptions.push({ dispose: function () { clearInterval(timer); } });
 }
 
 function deactivate() {}

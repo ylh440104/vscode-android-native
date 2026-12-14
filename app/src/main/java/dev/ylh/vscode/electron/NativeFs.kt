@@ -2,6 +2,7 @@ package dev.ylh.vscode.electron
 
 import android.util.Log
 import dev.ylh.vscode.model.GitRepo
+import dev.ylh.vscode.model.NativeGit
 import dev.ylh.vscode.model.GitWriter
 import android.webkit.WebResourceResponse
 import org.json.JSONArray
@@ -51,7 +52,12 @@ class NativeFs(
                 "/native/git/init" -> gitInit()
                 "/native/git/commit" -> gitCommit(params)
                 "/native/git/push" -> gitPush(params)
-                "/native/git/stage" -> gitStage()
+                "/native/git/stage" -> gitStage(params)
+                "/native/git/unstage" -> gitUnstage(params)
+                "/native/git/discard" -> gitDiscard(params)
+                "/native/git/branches" -> gitBranches()
+                "/native/git/checkout" -> gitCheckout(params)
+                "/native/git/diff" -> gitDiff(params)
                 "/native/lang/complete" -> text(languageService.complete(params["path"] ?: "/", (params["line"] ?: "0").toIntOrNull() ?: 0, (params["column"] ?: "0").toIntOrNull() ?: 0))
                 "/native/lang/hover" -> text(languageService.hover(params["path"] ?: "/", (params["line"] ?: "0").toIntOrNull() ?: 0, (params["column"] ?: "0").toIntOrNull() ?: 0))
                 "/native/lang/symbols" -> text(languageService.symbols(params["path"] ?: "/"))
@@ -138,59 +144,28 @@ class NativeFs(
     }
 
 
+    private fun nativeGit(): NativeGit = NativeGit(root)
+
     private fun gitStatus(): WebResourceResponse {
-        val repository = GitRepo(root)
-        val payload = JSONObject()
-            .put("isRepository", repository.isRepository())
-            .put("branch", repository.branch())
-        val changes = JSONArray()
-        if (repository.isRepository()) {
-            repository.status().forEach { change ->
-                changes.put(
-                    JSONObject()
-                        .put("path", change.path)
-                        .put("kind", change.kind.letter)
-                )
-            }
-        }
-        payload.put("changes", changes)
-        return json(payload)
+        return json(nativeGit().status())
     }
 
     private fun gitLog(params: Map<String, String>): WebResourceResponse {
-        val repository = GitRepo(root)
-        val limit = params["limit"]?.toIntOrNull() ?: 20
-        val commits = JSONArray()
-        if (repository.isRepository()) {
-            repository.log(limit).forEach { commit ->
-                commits.put(
-                    JSONObject()
-                        .put("hash", commit.shortHash)
-                        .put("message", commit.message)
-                        .put("author", commit.author)
-                )
-            }
-        }
-        return json(JSONObject().put("commits", commits))
+        val limit = params["limit"]?.toIntOrNull() ?: 50
+        val skip = params["skip"]?.toIntOrNull() ?: 0
+        return json(JSONObject().put("commits", nativeGit().log(limit, skip)))
     }
 
     private fun gitInit(): WebResourceResponse {
-        val repository = GitRepo(root)
-        val created = repository.init()
-        return json(JSONObject().put("ok", created).put("branch", repository.branch()))
+        val created = nativeGit().init()
+        return json(JSONObject().put("ok", created).put("branch", nativeGit().headBranch()))
     }
 
     private fun gitCommit(params: Map<String, String>): WebResourceResponse {
         val message = params["message"] ?: "Update from VS Code for Android"
         val author = params["author"] ?: "android"
         val email = params["email"] ?: "android@localhost"
-        val sha = GitWriter.commit(root, message, author, email)
-        return json(
-            JSONObject()
-                .put("ok", sha != null)
-                .put("commit", sha ?: "")
-                .put("branch", GitRepo(root).branch())
-        )
+        return json(nativeGit().commit(message, author, email))
     }
 
     private fun gitPush(params: Map<String, String>): WebResourceResponse {
@@ -207,8 +182,33 @@ class NativeFs(
         return json(result)
     }
 
-    private fun gitStage(): WebResourceResponse {
-        return json(JSONObject().put("ok", true))
+    private fun gitStage(params: Map<String, String>): WebResourceResponse {
+        return json(nativeGit().stage(params["path"] ?: ""))
+    }
+
+    private fun gitUnstage(params: Map<String, String>): WebResourceResponse {
+        return json(nativeGit().unstage(params["path"] ?: ""))
+    }
+
+    private fun gitDiscard(params: Map<String, String>): WebResourceResponse {
+        return json(nativeGit().discard(params["path"] ?: ""))
+    }
+
+    private fun gitBranches(): WebResourceResponse {
+        return json(nativeGit().branches())
+    }
+
+    private fun gitCheckout(params: Map<String, String>): WebResourceResponse {
+        return json(nativeGit().checkout(params["name"] ?: ""))
+    }
+
+    private fun gitDiff(params: Map<String, String>): WebResourceResponse {
+        val body = nativeGit().diff(
+            params["path"] ?: "",
+            params["staged"]?.toBooleanStrictOrNull() ?: false,
+            params["commit"] ?: ""
+        )
+        return text(body)
     }
 
     private fun resolve(path: String): File {
