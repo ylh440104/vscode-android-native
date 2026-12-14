@@ -29,38 +29,26 @@ jobs:
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
           sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
 
-      - name: Fetch vscode web assets
-        run: |
-          curl -sL https://registry.npmjs.org/vscode-web/-/vscode-web-1.91.1.tgz -o /tmp/vscode-web.tgz
-          mkdir -p /tmp/vscode-web
-          tar -xzf /tmp/vscode-web.tgz -C /tmp/vscode-web
-          mkdir -p app/src/main/assets/vscode
-          cp -r /tmp/vscode-web/package/dist/. app/src/main/assets/vscode/
-          curl -sL "https://open-vsx.org/api/MS-CEINTL/vscode-language-pack-zh-hans/1.91.0/file/MS-CEINTL.vscode-language-pack-zh-hans-1.91.0.vsix" -o /tmp/zh-hans.vsix
-          curl -sL "https://open-vsx.org/api/MS-CEINTL/vscode-language-pack-zh-hant/1.91.0/file/MS-CEINTL.vscode-language-pack-zh-hant-1.91.0.vsix" -o /tmp/zh-hant.vsix
-          mkdir -p /tmp/zhx /tmp/zht
-          unzip -o -q /tmp/zh-hans.vsix -d /tmp/zhx
-          unzip -o -q /tmp/zh-hant.vsix -d /tmp/zht
-          mkdir -p app/src/main/assets/vscode-ext/lang-zh-hans app/src/main/assets/vscode-ext/lang-zh-hant
-          cp -r /tmp/zhx/extension/. app/src/main/assets/vscode-ext/lang-zh-hans/
-          cp -r /tmp/zht/extension/. app/src/main/assets/vscode-ext/lang-zh-hant/
-          printf '{}\n' > app/src/main/assets/vscode-ext/lang-zh-hans/package.nls.json
-          printf '{}\n' > app/src/main/assets/vscode-ext/lang-zh-hant/package.nls.json
-          node tools/build_nls.js
-          python3 tools/make_index.py
-          du -sh app/src/main/assets/vscode
-
-      - name: Fetch official vscode web build
+      - name: Decompile the official windows build
         run: |
           set -x
           C=c1c08d4bc39acf595a956a93846b9cd257d466af
           BASE=https://main.vscode-cdn.net/stable/$C
-          curl -sL "https://update.code.visualstudio.com/1.150.0/win32-arm64-archive/stable" -o /tmp/vscode-app.zip
-          rm -rf /tmp/vscode-app
-          mkdir -p /tmp/vscode-app
-          unzip -q /tmp/vscode-app.zip -d /tmp/vscode-app
-          SRC=$(ls -d /tmp/vscode-app/*/resources/app | head -1)
-          echo "src=$SRC"
+          sudo apt-get install -y -qq innoextract > /dev/null 2>&1 || true
+          curl -sL "https://update.code.visualstudio.com/1.150.0/win32-arm64-user/stable" -o /tmp/vscode-setup.exe
+          ls -l /tmp/vscode-setup.exe
+          rm -rf /tmp/vscode-inno
+          innoextract -s -d /tmp/vscode-inno /tmp/vscode-setup.exe || true
+          SRC=$(find /tmp/vscode-inno -type d -path "*resources/app" | head -1)
+          echo "installer-src=$SRC"
+          if [ -z "$SRC" ]; then
+            curl -sL "https://update.code.visualstudio.com/1.150.0/win32-arm64-archive/stable" -o /tmp/vscode-app.zip
+            rm -rf /tmp/vscode-app
+            mkdir -p /tmp/vscode-app
+            unzip -q /tmp/vscode-app.zip -d /tmp/vscode-app
+            SRC=$(ls -d /tmp/vscode-app/*/resources/app | head -1)
+            echo "archive-src=$SRC"
+          fi
           mkdir -p app/src/main/assets/vscode-official/out
           rm -rf app/src/main/assets/vscode-official/out/vs
           cp -r "$SRC/out/vs" app/src/main/assets/vscode-official/out/vs
@@ -68,6 +56,7 @@ jobs:
           rm -rf app/src/main/assets/vscode-official/out/vs/code/electron-main
           rm -rf app/src/main/assets/vscode-official/out/vs/code/electron-utility
           rm -rf app/src/main/assets/vscode-official/out/vs/code/electron-sandbox
+          cp "$SRC/product.json" app/src/main/assets/vscode-official/product.json
           du -sh app/src/main/assets/vscode-official/out/vs
 
       - name: Fetch official web assets
