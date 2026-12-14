@@ -64,6 +64,10 @@ class NativeFs(
                 "/native/git/tags" -> gitTags()
                 "/native/git/tag/create" -> gitTagCreate(params)
                 "/native/fs/search" -> search(params)
+                "/native/term/start" -> termStart()
+                "/native/term/write" -> termWrite(params)
+                "/native/term/read" -> termRead(params)
+                "/native/term/stop" -> termStop(params)
                 "/native/lang/complete" -> text(languageService.complete(params["path"] ?: "/", (params["line"] ?: "0").toIntOrNull() ?: 0, (params["column"] ?: "0").toIntOrNull() ?: 0))
                 "/native/lang/hover" -> text(languageService.hover(params["path"] ?: "/", (params["line"] ?: "0").toIntOrNull() ?: 0, (params["column"] ?: "0").toIntOrNull() ?: 0))
                 "/native/lang/symbols" -> text(languageService.symbols(params["path"] ?: "/"))
@@ -182,6 +186,31 @@ class NativeFs(
 
     private fun gitTagCreate(params: Map<String, String>): WebResourceResponse {
         return json(nativeGit().createTag(params["name"] ?: "", params["message"] ?: ""))
+    }
+
+    private fun termStart(): WebResourceResponse {
+        val session = ShellSession.start(root)
+        return json(JSONObject().put("session", session.id).put("cwd", root.absolutePath))
+    }
+
+    private fun termWrite(params: Map<String, String>): WebResourceResponse {
+        val session = ShellSession.get(params["session"] ?: "")
+            ?: return json(JSONObject().put("ok", false).put("error", "unknown session"))
+        val ok = session.write(params["data"] ?: "")
+        return json(JSONObject().put("ok", ok))
+    }
+
+    private fun termRead(params: Map<String, String>): WebResourceResponse {
+        val session = ShellSession.get(params["session"] ?: "")
+            ?: return json(JSONObject().put("ok", false).put("error", "unknown session"))
+        val offset = params["offset"]?.toIntOrNull() ?: 0
+        val (text, next) = session.read(offset)
+        return json(JSONObject().put("ok", true).put("data", text).put("offset", next))
+    }
+
+    private fun termStop(params: Map<String, String>): WebResourceResponse {
+        ShellSession.stop(params["session"] ?: "")
+        return json(JSONObject().put("ok", true))
     }
 
     private fun search(params: Map<String, String>): WebResourceResponse {

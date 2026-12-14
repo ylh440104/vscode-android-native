@@ -88,6 +88,7 @@ class NativeHttpServer(
                     path == "/native/config" -> json(JSONObject().put("port", port).put("root", root.absolutePath))
                     path == "/native/fs/write" -> writeFile(params, body)
                     path == "/native/term/exec" -> exec(params)
+                    path.startsWith("/native/term/") -> delegate(path, uri?.rawQuery)
                     path == "/native/lsp" -> lspReply(body)
                     path == "/native/lsp/send" -> bridgeSend(params, body)
                     path == "/native/lsp/poll" -> bridgePoll()
