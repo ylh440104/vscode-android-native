@@ -214,6 +214,17 @@ class NativeGit(private val root: File) {
     fun diff(path: String, staged: Boolean, commit: String): String {
         val repository = open() ?: return ""
         return repository.use { repo ->
+            if (commit.isBlank() && !staged) {
+                val targets = if (path.isNotBlank()) {
+                    listOf(path)
+                } else {
+                    val array = status().optJSONArray("changes") ?: JSONArray()
+                    (0 until array.length()).map { array.getJSONObject(it).optString("path") }
+                }
+                val builder = StringBuilder()
+                targets.forEach { target -> builder.append(worktreeDiff(repo, target)) }
+                return@use builder.toString()
+            }
             val output = ByteArrayOutputStream()
             val failure = runCatching {
                 DiffFormatter(output).use { formatter ->
@@ -225,7 +236,7 @@ class NativeGit(private val root: File) {
                         val parent = if (parsed.parentCount > 0) walk.parseCommit(parsed.getParent(0)) else null
                         command.setOldTree(treeIterator(repo, parent?.tree?.id?.name))
                         command.setNewTree(treeIterator(repo, parsed.tree.id.name))
-                    } else if (staged) {
+                    } else {
                         command.setCached(true)
                     }
                     if (path.isNotBlank()) {
@@ -239,6 +250,56 @@ class NativeGit(private val root: File) {
             }
             String(output.toByteArray(), Charsets.UTF_8)
         }
+    }
+
+    private fun worktreeDiff(repo: Repository, path: String): String {
+        val cache = runCatching { repo.readDirCache() }.getOrNull()
+        val entry = cache?.let { runCatching { it.getEntry(path) }.getOrNull() }
+        val oldText = entry?.let { runCatching { String(repo.open(it.objectId).bytes, Charsets.UTF_8) }.getOrNull() }
+        val file = File(root, path)
+        val newText = if (file.isFile) runCatching { file.readText() }.getOrNull() else null
+        if (oldText == newText) {
+            return ""
+        }
+        val oldLines = (oldText ?: "").split("\n")
+        val newLines = (newText ?: "").split("\n")
+        val builder = StringBuilder()
+        builder.append("diff --git a/").append(path).append(" b/").append(path).append("\n")
+        builder.append(if (oldText == null) "--- /dev/null\n" else "--- a/" + path + "\n")
+        builder.append(if (newText == null) "+++ /dev/null\n" else "+++ b/" + path + "\n")
+        builder.append("@@ -1,").append(oldLines.size).append(" +1,").append(newLines.size).append(" @@\n")
+        val n = oldLines.size
+        val m = newLines.size
+        val dp = Array(n + 1) { IntArray(m + 1) }
+        for (i in n - 1 downTo 0) {
+            for (j in m - 1 downTo 0) {
+                dp[i][j] = if (oldLines[i] == newLines[j]) dp[i + 1][j + 1] + 1 else maxOf(dp[i + 1][j], dp[i][j + 1])
+            }
+        }
+        var i = 0
+        var j = 0
+        while (i < n && j < m) {
+            if (oldLines[i] == newLines[j]) {
+                builder.append(' ').append(oldLines[i]).append('\n')
+                i += 1
+                j += 1
+            } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+                builder.append('-').append(oldLines[i]).append('\n')
+                i += 1
+            } else {
+                builder.append('+').append(newLines[j]).append('\n')
+                j += 1
+            }
+        }
+        while (i < n) {
+            builder.append('-').append(oldLines[i]).append('\n')
+            i += 1
+        }
+        while (j < m) {
+            builder.append('+').append(newLines[j]).append('\n')
+            j += 1
+        }
+        return builder.toString()
     }
 
     private fun treeIterator(repo: Repository, treeish: String?): AbstractTreeIterator {
