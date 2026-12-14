@@ -228,10 +228,10 @@ class NativeGit(private val root: File) {
     }
 
     private fun treeIterator(repo: Repository, treeish: String?): AbstractTreeIterator {
-        val parser = CanonicalTreeParser()
         if (treeish.isNullOrBlank()) {
-            return parser
+            return org.eclipse.jgit.treewalk.EmptyTreeIterator()
         }
+        val parser = CanonicalTreeParser()
         repo.newObjectReader().use { reader ->
             parser.reset(reader, ObjectId.fromString(treeish))
         }
