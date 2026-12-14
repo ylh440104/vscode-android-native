@@ -218,18 +218,24 @@ class NativeGit(private val root: File) {
             val failure = runCatching {
                 DiffFormatter(output).use { formatter ->
                     formatter.setRepository(repo)
+                    val command = Git(repo).diff()
                     if (commit.isNotBlank()) {
                         val walk = RevWalk(repo)
                         val parsed = walk.parseCommit(ObjectId.fromString(commit))
                         val parent = if (parsed.parentCount > 0) walk.parseCommit(parsed.getParent(0)) else null
-                        formatter.scan(treeIterator(repo, parent?.tree?.id?.name), treeIterator(repo, parsed.tree.id.name))
+                        command.setOldTree(treeIterator(repo, parent?.tree?.id?.name))
+                        command.setNewTree(treeIterator(repo, parsed.tree.id.name))
+                    } else if (staged) {
+                        command.setCached(true)
                     } else {
-                        val command = Git(repo).diff().setCached(staged)
-                        if (path.isNotBlank()) {
-                            command.setPathFilter(org.eclipse.jgit.treewalk.filter.PathFilter.create(path))
-                        }
-                        command.call().forEach { entry -> formatter.format(entry) }
+                        val head = runCatching { repo.parseCommit(repo.resolve(Constants.HEAD)) }.getOrNull()
+                        command.setOldTree(treeIterator(repo, head?.tree?.id?.name))
+                        command.setNewTree(org.eclipse.jgit.treewalk.FileTreeIterator(repo))
                     }
+                    if (path.isNotBlank()) {
+                        command.setPathFilter(org.eclipse.jgit.treewalk.filter.PathFilter.create(path))
+                    }
+                    command.call().forEach { entry -> formatter.format(entry) }
                 }
             }.exceptionOrNull()
             if (failure != null) {
