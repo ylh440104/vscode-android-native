@@ -745,9 +745,9 @@ class ChatViewProvider {
 function activate(context) {
   inlineEnabled = Boolean(context.globalState.get('androidAi.inlineEnabled', false));
   aiStatusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 120);
-  aiStatusBar.text = '$(server-process) AI 模型';
+  aiStatusBar.text = '$(sparkle) AI';
   aiStatusBar.tooltip = '打开 AI 模型管理';
-  aiStatusBar.command = 'androidAi.focusModels';
+  aiStatusBar.command = 'androidAi.focusChat';
   aiStatusBar.show();
   context.subscriptions.push(aiStatusBar);
 
@@ -821,7 +821,7 @@ function activate(context) {
   context.subscriptions.push(modelTreeView);
   context.subscriptions.push(vscode.commands.registerCommand("androidAi.refreshModels", refreshModelTree));
   context.subscriptions.push(vscode.commands.registerCommand("androidAi.newModel", function () {
-    return editProviderFlow(null);
+    return vscode.commands.executeCommand("androidAi.form.focus");
   }));
   context.subscriptions.push(vscode.commands.registerCommand("androidAi.editModel", async function (element) {
     const id = element && element.id ? element.id : "";
