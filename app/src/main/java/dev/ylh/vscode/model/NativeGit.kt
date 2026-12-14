@@ -375,15 +375,20 @@ class NativeGit(private val root: File) {
         return repository.use { repo ->
             runCatching {
                 val name = if (branch.isNotBlank()) branch else repo.branch
-                val result = Git(repo).push()
+                val results = Git(repo).push()
                     .setRemote("origin")
                     .setCredentialsProvider(credentials(token))
                     .add("refs/heads/" + name + ":refs/heads/" + name)
                     .call()
-                val updates = result.remoteUpdates
-                val ok = updates.isNotEmpty() && updates.all {
-                    it.status == org.eclipse.jgit.transport.RemoteRefUpdate.Status.OK ||
-                        it.status == org.eclipse.jgit.transport.RemoteRefUpdate.Status.UP_TO_DATE
+                var ok = false
+                for (pushResult in results) {
+                    if (pushResult.remoteUpdates.isNotEmpty() && pushResult.remoteUpdates.all {
+                            it.status == org.eclipse.jgit.transport.RemoteRefUpdate.Status.OK ||
+                                it.status == org.eclipse.jgit.transport.RemoteRefUpdate.Status.UP_TO_DATE
+                        }
+                    ) {
+                        ok = true
+                    }
                 }
                 JSONObject().put("ok", ok)
             }.getOrElse { JSONObject().put("ok", false).put("error", it.message ?: "push failed") }
