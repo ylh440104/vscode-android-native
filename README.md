@@ -48,7 +48,22 @@ Native backend (Kotlin)
 | Toolchains / store | go and rust packs, extension marketplace proxy | `/native/ext/*`, `/native/store/*` |
 | Localization | zh-cn / zh-tw / en picked from the system language | bundled nls bundles |
 
-Not implementable natively: debug adapters, remote development, cloud sync, AI/Copilot services.
+## AI
+
+Bring your own key. Providers are managed from the AI: 模型管理 panel and stored in files/ai-models.json.
+
+| protocol | request | tool calls |
+|---|---|---|
+| OpenAI Chat Completions | /v1/chat/completions | tool_calls |
+| OpenAI Responses | /v1/responses | function_call |
+| Anthropic Messages | /v1/messages | tool_use |
+| Google Gemini | /models/{model}:generateContent | functionCall |
+
+Key pools rotate between enabled keys, skip keys marked unavailable, and retire a key after three consecutive failures. Custom headers and model parameters apply per provider. The agent tools (read, write, search, shell, git) are declared to the model and executed through the native endpoints, with confirmation for write and shell actions.
+
+Copilot itself is not available: it needs a Microsoft account and service.
+
+Not implementable natively: debug adapters, remote development, cloud sync, Copilot services.
 
 ## Language servers
 
