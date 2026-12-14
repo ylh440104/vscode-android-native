@@ -298,8 +298,9 @@ class NativeHttpServer(
         val request = runCatching { JSONObject(body.toString(Charsets.UTF_8)) }.getOrNull()
             ?: return Payload(400, "application/json", "{\"ok\":false,\"error\":\"invalid body\"}".toByteArray())
         val messages = request.optJSONArray("messages") ?: JSONArray()
+        val tools = request.optJSONArray("tools") ?: JSONArray()
         val maxTokens = request.optInt("maxTokens", 0)
-        return Payload(200, "application/json", AiClient.chat(root, messages, maxTokens).toString().toByteArray())
+        return Payload(200, "application/json", AiClient.chat(root, messages, tools, maxTokens).toString().toByteArray())
     }
 
     private fun writeFile(params: Map<String, String>, body: ByteArray): Payload {

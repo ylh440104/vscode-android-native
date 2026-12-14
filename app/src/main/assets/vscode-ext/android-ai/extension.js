@@ -4,6 +4,106 @@ const vscode = require('vscode');
 let nativePort = 0;
 let inlineEnabled = false;
 let panel = null;
+let history = [];
+
+const TOOLS = [
+  {
+    type: 'function',
+    function: {
+      name: 'read_file',
+      description: '读取工作区内的文本文件',
+      parameters: {
+        type: 'object',
+        properties: { path: { type: 'string', description: '相对工作区的路径，例如 src/main.rs' } },
+        required: ['path']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'write_file',
+      description: '写入或覆盖工作区内的文件',
+      parameters: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: '相对工作区的路径' },
+          content: { type: 'string', description: '完整文件内容' }
+        },
+        required: ['path', 'content']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'list_dir',
+      description: '列出目录内容',
+      parameters: {
+        type: 'object',
+        properties: { path: { type: 'string', description: '目录路径，根目录用 /' } },
+        required: ['path']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'search',
+      description: '在工作区搜索文本',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: '要搜索的文本或正则' },
+          regex: { type: 'boolean', description: '是否为正则' }
+        },
+        required: ['query']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'shell',
+      description: '在原生 shell 里执行命令（工作区为当前目录）',
+      parameters: {
+        type: 'object',
+        properties: { command: { type: 'string', description: '要执行的命令' } },
+        required: ['command']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'git_status',
+      description: '查看 git 工作区状态',
+      parameters: { type: 'object', properties: {} }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'git_diff',
+      description: '查看文件差异',
+      parameters: {
+        type: 'object',
+        properties: { path: { type: 'string', description: '文件路径，留空看全部' } }
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'git_log',
+      description: '查看提交历史',
+      parameters: {
+        type: 'object',
+        properties: { limit: { type: 'number', description: '数量，默认 5' } }
+      }
+    }
+  }
+];
 
 async function nativeBase() {
   if (nativePort) {
@@ -27,17 +127,63 @@ async function nativeJson(path, body) {
   return text ? JSON.parse(text) : {};
 }
 
-function buildMessages(userText, contextText) {
-  const messages = [];
-  messages.push({
-    role: 'system',
-    content: '你是集成在 VS Code for Android 里的编程助手。回答简洁，代码用 Markdown 代码块。'
-  });
-  if (contextText) {
-    messages.push({ role: 'user', content: '以下是当前文件内容，作为上下文：\n' + contextText });
+async function nativeText(path, body) {
+  const base = await nativeBase();
+  const options = body === undefined ? { cache: 'no-store' } : { method: 'POST', body: body };
+  const response = await fetch(base + path, options);
+  return response.text();
+}
+
+async function approve(name, args) {
+  const detail = name === 'shell' ? args.command : (args.path || '');
+  const answer = await vscode.window.showWarningMessage('AI 请求执行 ' + name + ': ' + detail, { modal: true }, '允许', '拒绝');
+  return answer === '允许';
+}
+
+async function execTool(name, args) {
+  try {
+    if (name === 'read_file') {
+      const text = await nativeText('/native/fs/read?path=' + encodeURIComponent('/' + String(args.path || '').replace(/^\//, '')));
+      return text.slice(0, 20000);
+    }
+    if (name === 'write_file') {
+      if (!(await approve(name, args))) {
+        return '用户拒绝写入';
+      }
+      await nativeText('/native/fs/write?path=' + encodeURIComponent('/' + String(args.path || '').replace(/^\//, '')), String(args.content || ''));
+      return '已写入 ' + args.path;
+    }
+    if (name === 'list_dir') {
+      const result = await nativeJson('/native/fs/list?path=' + encodeURIComponent(args.path || '/'));
+      const entries = result.entries || [];
+      return entries.map(function (entry) { return (entry.isDirectory ? '[D] ' : '[F] ') + entry.name; }).join('\n');
+    }
+    if (name === 'search') {
+      const result = await nativeJson('/native/fs/search?query=' + encodeURIComponent(args.query || '') + '&regex=' + (args.regex ? 'true' : 'false'));
+      const matches = result.matches || [];
+      return matches.map(function (match) { return match.path + ':' + (match.line + 1) + ': ' + match.text; }).join('\n') || '无匹配';
+    }
+    if (name === 'shell') {
+      if (!(await approve(name, args))) {
+        return '用户拒绝执行命令';
+      }
+      return await nativeText('/native/term/exec?cmd=' + encodeURIComponent(args.command || ''));
+    }
+    if (name === 'git_status') {
+      return JSON.stringify(await nativeJson('/native/git/status'));
+    }
+    if (name === 'git_diff') {
+      return (await nativeText('/native/git/diff?path=' + encodeURIComponent(args.path || ''))).slice(0, 12000);
+    }
+    if (name === 'git_log') {
+      const limit = Number(args.limit) || 5;
+      const result = await nativeJson('/native/git/log?limit=' + limit);
+      return JSON.stringify(result.commits || []);
+    }
+    return '未知工具 ' + name;
+  } catch (error) {
+    return '工具执行失败: ' + error;
   }
-  messages.push({ role: 'user', content: userText });
-  return messages;
 }
 
 function contextFromEditor() {
@@ -52,6 +198,64 @@ function contextFromEditor() {
   return editor.document.getText().slice(0, 8000);
 }
 
+function systemPrompt() {
+  return '你是运行在 VS Code for Android 内的编程 Agent。你可以使用工具读写工作区文件、搜索、执行 shell 命令和查看 git 状态。' +
+    '工作区根目录是 /，路径都相对它。执行危险操作前会请求用户确认。回答用中文，简洁，代码用 Markdown 代码块。';
+}
+
+async function agentRun(panelRef, userText, withContext) {
+  if (withContext) {
+    const context = contextFromEditor();
+    if (context) {
+      userText = '当前文件内容作为上下文：\n' + context + '\n\n' + userText;
+    }
+  }
+  history.push({ role: 'user', content: userText });
+  for (let step = 0; step < 8; step++) {
+    const messages = [{ role: 'system', content: systemPrompt() }].concat(history);
+    let result;
+    try {
+      result = await nativeJson('/native/ai/chat', { messages: messages, tools: TOOLS, maxTokens: 1500 });
+    } catch (error) {
+      panelRef.webview.postMessage({ type: 'error', error: String(error) });
+      return;
+    }
+    if (!result || !result.ok) {
+      panelRef.webview.postMessage({
+        type: 'error',
+        error: (result && (result.error || result.status)) || '请求失败'
+      });
+      return;
+    }
+    const calls = result.toolCalls || [];
+    if (calls.length === 0) {
+      history.push({ role: 'assistant', content: result.content || '' });
+      panelRef.webview.postMessage({ type: 'reply', content: result.content || '(空)' });
+      return;
+    }
+    history.push({
+      role: 'assistant',
+      content: result.content || '',
+      tool_calls: calls.map(function (call) {
+        return { id: call.id, type: 'function', function: { name: call.name, arguments: call.arguments } };
+      })
+    });
+    for (const call of calls) {
+      let args = {};
+      try {
+        args = JSON.parse(call.arguments || '{}');
+      } catch (error) {
+        args = {};
+      }
+      panelRef.webview.postMessage({ type: 'status', text: '调用 ' + call.name + ' ' + (call.arguments || '') });
+      const output = await execTool(call.name, args);
+      panelRef.webview.postMessage({ type: 'status', text: '结果: ' + String(output).slice(0, 400) });
+      history.push({ role: 'tool', tool_call_id: call.id, content: String(output).slice(0, 8000) });
+    }
+  }
+  panelRef.webview.postMessage({ type: 'error', error: '达到最大工具调用轮数' });
+}
+
 function chatHtml() {
   return `<!DOCTYPE html>
 <html lang="zh">
@@ -59,19 +263,19 @@ function chatHtml() {
 <meta charset="utf-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
 <style>
-  body { font-family: var(--vscode-font-family); color: var(--vscode-foreground); background: var(--vscode-editor-background); margin: 0; padding: 0; display: flex; flex-direction: column; height: 100vh; }
+  body { font-family: var(--vscode-font-family); color: var(--vscode-foreground); background: var(--vscode-editor-background); margin: 0; display: flex; flex-direction: column; height: 100vh; }
   #log { flex: 1; overflow-y: auto; padding: 12px; }
   .msg { margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; white-space: pre-wrap; line-height: 1.5; }
-  .user { background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, #444); }
+  .user { background: var(--vscode-input-background); }
   .assistant { background: var(--vscode-textBlockQuote-background, #1f1f1f); border-left: 3px solid var(--vscode-textLink-foreground, #3794ff); }
-  .error { border-left: 3px solid #f33; }
+  .error { border-left-color: #f33; }
+  .status { font-size: 12px; opacity: 0.7; margin: 4px 0 8px; padding-left: 8px; border-left: 2px solid #555; }
   .meta { font-size: 11px; opacity: 0.6; margin-bottom: 4px; }
+  #row { display: flex; gap: 8px; padding: 0 10px 8px; }
   #bar { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--vscode-panel-border, #333); }
-  textarea { flex: 1; resize: none; height: 60px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, #444); border-radius: 6px; padding: 8px; font-family: inherit; }
+  textarea { flex: 1; resize: none; height: 64px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, #444); border-radius: 6px; padding: 8px; }
   button { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border: none; border-radius: 6px; padding: 8px 14px; cursor: pointer; }
   button.secondary { background: var(--vscode-button-secondaryBackground, #3a3d41); color: var(--vscode-button-secondaryForeground, #fff); }
-  #row { display: flex; gap: 8px; padding: 0 10px 10px; }
-  label { font-size: 12px; opacity: 0.8; }
 </style>
 </head>
 <body>
@@ -83,7 +287,7 @@ function chatHtml() {
   <button id="settings" class="secondary">设置</button>
 </div>
 <div id="bar">
-  <textarea id="input" placeholder="输入问题，Enter 发送，Shift+Enter 换行"></textarea>
+  <textarea id="input" placeholder="输入任务，Enter 发送，Shift+Enter 换行"></textarea>
   <button id="send">发送</button>
 </div>
 <script>
@@ -94,17 +298,21 @@ function chatHtml() {
   let withContext = false;
   let busy = false;
 
-  function add(role, text, isError) {
+  function add(kind, text, extra) {
     const element = document.createElement('div');
-    element.className = 'msg ' + (role === 'user' ? 'user' : 'assistant') + (isError ? ' error' : '');
-    const meta = document.createElement('div');
-    meta.className = 'meta';
-    meta.textContent = role === 'user' ? '你' : 'AI';
-    element.appendChild(meta);
-    element.appendChild(document.createTextNode(text));
+    element.className = 'msg ' + kind + (extra || '');
+    if (kind === 'status') {
+      element.textContent = text;
+    } else {
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = kind === 'user' ? '你' : 'AI';
+      element.appendChild(meta);
+      element.appendChild(document.createTextNode(text));
+    }
     log.appendChild(element);
     log.scrollTop = log.scrollHeight;
-    if (role !== 'user' && !isError) {
+    if (kind === 'assistant' && !extra) {
       lastAssistant = text;
     }
   }
@@ -128,6 +336,7 @@ function chatHtml() {
   document.getElementById('clear').addEventListener('click', function () {
     log.innerHTML = '';
     lastAssistant = '';
+    vscode.postMessage({ type: 'clear' });
   });
   document.getElementById('insert').addEventListener('click', function () {
     if (lastAssistant) {
@@ -150,31 +359,46 @@ function chatHtml() {
       add('assistant', message.content || '(空)');
     } else if (message.type === 'error') {
       busy = false;
-      add('assistant', message.error || '请求失败', true);
+      add('assistant', message.error || '请求失败', ' error');
+    } else if (message.type === 'status') {
+      add('status', message.text);
     } else if (message.type === 'config') {
       const config = message.config || {};
-      add('assistant', '模型: ' + (config.model || '未设置') + '\n接口: ' + (config.baseUrl || '未设置') + '\n点击「设置」修改。');
+      add('status', '模型: ' + (config.model || '未设置') + '  接口: ' + (config.baseUrl || '未设置') + '  协议: ' + (config.provider || 'openai'));
     }
   });
   vscode.postMessage({ type: 'ready' });
 </script>
 </body>
 </html>`;
-  return html;
 }
 
-async function runChat(panelRef, userText, withContext) {
-  const context = withContext ? contextFromEditor() : '';
-  try {
-    const result = await nativeJson('/native/ai/chat', { messages: buildMessages(userText, context), maxTokens: 1200 });
-    if (result && result.ok) {
-      panelRef.webview.postMessage({ type: 'reply', content: result.content });
-    } else {
-      panelRef.webview.postMessage({ type: 'error', error: (result.error || 'unknown') + (result.status ? ' (' + result.status + ')' : '') });
-    }
-  } catch (error) {
-    panelRef.webview.postMessage({ type: 'error', error: String(error) });
+async function openSettings() {
+  const config = await nativeJson('/native/ai/config');
+  const provider = await vscode.window.showQuickPick(['openai', 'anthropic'], { placeHolder: '接口协议（当前 ' + (config.provider || 'openai') + '）' });
+  if (!provider) {
+    return;
   }
+  const baseUrl = await vscode.window.showInputBox({
+    prompt: '接口地址',
+    value: config.baseUrl || (provider === 'anthropic' ? 'https://api.anthropic.com/v1' : 'https://api.openai.com/v1')
+  });
+  if (baseUrl === undefined) {
+    return;
+  }
+  const model = await vscode.window.showInputBox({
+    prompt: '模型名称',
+    value: config.model || (provider === 'anthropic' ? 'claude-3-5-sonnet-latest' : 'gpt-4o-mini')
+  });
+  if (model === undefined) {
+    return;
+  }
+  const key = await vscode.window.showInputBox({ prompt: 'API Key', password: true, value: config.key || '' });
+  if (key === undefined) {
+    return;
+  }
+  const saved = await nativeJson('/native/ai/config', { provider: provider, baseUrl: baseUrl, model: model, key: key });
+  vscode.window.showInformationMessage('已保存：' + (saved.model || model) + ' @ ' + (saved.baseUrl || baseUrl));
 }
 
 async function insertText(text) {
@@ -189,31 +413,10 @@ async function insertText(text) {
   });
 }
 
-async function openSettings() {
-  const config = await nativeJson('/native/ai/config');
-  const baseUrl = await vscode.window.showInputBox({ prompt: '接口地址（OpenAI 兼容）', value: config.baseUrl || 'https://api.openai.com/v1' });
-  if (baseUrl === undefined) {
-    return;
-  }
-  const model = await vscode.window.showInputBox({ prompt: '模型名称', value: config.model || 'gpt-4o-mini' });
-  if (model === undefined) {
-    return;
-  }
-  const key = await vscode.window.showInputBox({ prompt: 'API Key', password: true, value: config.key || '' });
-  if (key === undefined) {
-    return;
-  }
-  const saved = await nativeJson('/native/ai/config', { baseUrl: baseUrl, model: model, key: key });
-  vscode.window.showInformationMessage('已保存：' + (saved.model || model) + ' @ ' + (saved.baseUrl || baseUrl));
-}
-
 function createInlineProvider() {
   return {
     provideInlineCompletionItems: async function (document, position, context, token) {
-      if (!inlineEnabled) {
-        return { items: [] };
-      }
-      if (token && token.isCancellationRequested) {
+      if (!inlineEnabled || (token && token.isCancellationRequested)) {
         return { items: [] };
       }
       const offset = document.offsetAt(position);
@@ -231,7 +434,7 @@ function createInlineProvider() {
         if (!result || !result.ok) {
           return { items: [] };
         }
-        let completion = String(result.content || '')
+        const completion = String(result.content || '')
           .replace(/^\s*```[a-zA-Z0-9]*\n/, '')
           .replace(/\n```\s*$/, '');
         if (!completion || completion.startsWith(suffix.slice(0, 20))) {
@@ -263,7 +466,9 @@ function activate(context) {
         const config = await nativeJson('/native/ai/config');
         panel.webview.postMessage({ type: 'config', config: config });
       } else if (message.type === 'send') {
-        await runChat(panel, message.text, Boolean(message.withContext));
+        await agentRun(panel, message.text, Boolean(message.withContext));
+      } else if (message.type === 'clear') {
+        history = [];
       } else if (message.type === 'insert') {
         await insertText(message.text || '');
       } else if (message.type === 'settings') {
@@ -292,13 +497,8 @@ function activate(context) {
     const selection = editor.selection.isEmpty ? undefined : editor.selection;
     const code = selection ? editor.document.getText(selection) : editor.document.getText().slice(0, 4000);
     await vscode.commands.executeCommand('androidAi.open');
-    setTimeout(function () {
-      if (panel) {
-        panel.webview.postMessage({ type: 'reply', content: '请解释以下代码：' });
-      }
-    }, 300);
     if (panel) {
-      runChat(panel, '解释这段代码，并指出潜在问题：\n' + code, false);
+      await agentRun(panel, '解释这段代码，并指出潜在问题：\n' + code, false);
     }
   }));
 
