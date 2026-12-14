@@ -124,7 +124,12 @@ function registerSearch(context) {
       return { limitHit: Boolean(result.limitHit) };
     }
   };
-  context.subscriptions.push(vscode.workspace.registerTextSearchProvider('android', provider));
+  try {
+    context.subscriptions.push(vscode.workspace.registerTextSearchProvider('android', provider));
+    console.log('[android-fs] text search registered');
+  } catch (error) {
+    console.log('[android-fs] text search unavailable ' + error);
+  }
 }
 
 function activate(context) {

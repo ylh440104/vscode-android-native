@@ -30,6 +30,9 @@ product = {
         "workbench.welcomePage.walkthroughs.openOnInstall": False
     },
     "additionalBuiltinExtensions": [],
+    "extensionEnabledApiProposals": {
+        "local.android-fs": ["textSearchProvider"]
+    },
     "webEndpointUrl": base,
     "webEndpointUrlTemplate": base,
     "webviewContentExternalBaseUrlTemplate": base + "/out/vs/workbench/contrib/webview/browser/pre/",
