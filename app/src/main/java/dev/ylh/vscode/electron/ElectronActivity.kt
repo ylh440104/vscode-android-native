@@ -175,10 +175,6 @@ class ElectronActivity : ComponentActivity() {
         webView.addJavascriptInterface(ElectronBridge(this, webView), "ElectronNative")
         setContentView(webView)
         webView.loadUrl("https://appassets.androidplatform.net/assets/vscode-official/index.html")
-        webView.postDelayed({
-            val script = "(function(){if (window.__domProbe) { return 'already'; }window.__domProbe = setInterval(function(){var info = ['win:' + window.innerWidth + 'x' + window.innerHeight + '@' + window.devicePixelRatio];var cs = document.querySelectorAll('.webview-overlay-content');for (var i = 0; i < cs.length; i++) { var c = cs[i]; var cr = c.getBoundingClientRect(); info.push('oc pid=' + (c.dataset.parentFlowToElementId || '-') + ' pa=' + (c.style.getPropertyValue('position-anchor') || '-') + ' top=' + (c.style.top || '-') + ' rect=' + Math.round(cr.x) + ',' + Math.round(cr.y) + ',' + Math.round(cr.width) + 'x' + Math.round(cr.height)); }info.push('anchors=' + document.querySelectorAll('[style*=anchor-name]').length);var wvs = document.querySelectorAll('[class*=webview]');for (var j = 0; j < wvs.length && j < 10; j++) { var e = wvs[j]; var q = e.getBoundingClientRect(); info.push('wv ' + String(e.className).slice(0, 28) + ' id=' + (e.id || '-') + ' pid=' + (e.dataset.parentFlowToElementId || '-') + ' rect=' + Math.round(q.x) + ',' + Math.round(q.y) + ',' + Math.round(q.width) + 'x' + Math.round(q.height)); }console.log('[domprobe] ' + info.join(' | '));}, 10000);return 'installed'; })()"
-            webView.evaluateJavascript(script) { value -> android.util.Log.i("DomProbe", "install=" + value) }
-        }, 40000)
     }
 
     private fun injectStoreExtensions(html: String, store: StoreManager): String {
