@@ -149,7 +149,7 @@ object AiClient {
         return JSONObject().put("ok", true).put("content", text.toString()).put("toolCalls", toolCalls)
     }
 
-    private fun post(url: String, bodyText: String, bearerKey: String, apiKey: String): JSONObject {
+    private fun post(url: String, bodyText: String, bearerKey: String?, apiKey: String?): JSONObject {
         val connection = runCatching { URL(url).openConnection() as HttpURLConnection }
             .getOrElse { return failure(it.message ?: "bad url") }
         return runCatching {
