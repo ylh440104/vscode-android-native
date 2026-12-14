@@ -16,6 +16,8 @@ object ModelStore {
         "OPENAI" to "https://api.openai.com",
         "OPENAI_GENERIC" to "https://api.openai.com",
         "OPENAI_RESPONSES" to "https://api.openai.com",
+        "OPENAI_RESPONSES_GENERIC" to "https://api.openai.com/v1",
+        "OPENAI_CODEX" to "https://chatgpt.com/backend-api/codex",
         "DEEPSEEK" to "https://api.deepseek.com",
         "MOONSHOT" to "https://api.moonshot.cn/v1",
         "ZHIPU" to "https://open.bigmodel.cn/api/paas/v4",
@@ -37,12 +39,14 @@ object ModelStore {
 
     private val anthropicTypes = setOf("ANTHROPIC", "ANTHROPIC_GENERIC")
     private val geminiTypes = setOf("GOOGLE", "GEMINI_GENERIC")
+    private val responsesTypes = setOf("OPENAI_RESPONSES", "OPENAI_RESPONSES_GENERIC", "OPENAI_CODEX")
 
     fun family(provider: JSONObject): String {
         val type = provider.optString("type").uppercase()
         return when {
             type in anthropicTypes -> "anthropic"
             type in geminiTypes -> "gemini"
+            type in responsesTypes -> "responses"
             else -> "openai"
         }
     }
@@ -71,6 +75,11 @@ object ModelStore {
                 path.isEmpty() -> withoutSlash + "/models/" + model + ":generateContent"
                 path.contains(":generateContent") -> endpoint
                 else -> withoutSlash + "/models/" + model + ":generateContent"
+            }
+            "responses" -> when {
+                path.isEmpty() -> withoutSlash + "/v1/responses"
+                path.endsWith("/v1", ignoreCase = true) -> withoutSlash + "/responses"
+                else -> endpoint
             }
             else -> when {
                 path.isEmpty() -> withoutSlash + "/v1/chat/completions"

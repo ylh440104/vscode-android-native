@@ -38,6 +38,7 @@ object AiClient {
             val result = when (family) {
                 "anthropic" -> requestAnthropic(provider, model, key, messages, tools, maxTokens)
                 "gemini" -> requestGemini(provider, model, key, messages, tools, maxTokens)
+                "responses" -> requestResponses(provider, model, key, messages, tools, maxTokens)
                 else -> requestOpenAi(provider, model, key, messages, tools, maxTokens)
             }
             if (result.optBoolean("ok")) {
@@ -188,6 +189,116 @@ object AiClient {
                         .put("id", block.optString("id"))
                         .put("name", block.optString("name"))
                         .put("arguments", (block.optJSONObject("input") ?: JSONObject()).toString())
+                )
+            }
+        }
+        return JSONObject().put("ok", true).put("content", text.toString()).put("toolCalls", toolCalls)
+    }
+
+    private fun requestResponses(provider: JSONObject, model: String, key: String, messages: JSONArray, tools: JSONArray, maxTokens: Int): JSONObject {
+        val url = ModelStore.endpointFor(provider)
+        val input = JSONArray()
+        val instructions = StringBuilder()
+        for (index in 0 until messages.length()) {
+            val message = messages.getJSONObject(index)
+            val role = message.optString("role")
+            when (role) {
+                "system" -> {
+                    if (instructions.isNotEmpty()) {
+                        instructions.append("\n")
+                    }
+                    instructions.append(message.optString("content"))
+                }
+                "tool" -> input.put(
+                    JSONObject()
+                        .put("type", "function_call_output")
+                        .put("call_id", message.optString("tool_call_id"))
+                        .put("output", message.optString("content"))
+                )
+                "assistant" -> {
+                    val content = message.optString("content")
+                    if (content.isNotBlank()) {
+                        input.put(
+                            JSONObject()
+                                .put("type", "message")
+                                .put("role", "assistant")
+                                .put("content", JSONArray().put(JSONObject().put("type", "output_text").put("text", content)))
+                        )
+                    }
+                    message.optJSONArray("tool_calls")?.let { calls ->
+                        for (callIndex in 0 until calls.length()) {
+                            val call = calls.getJSONObject(callIndex)
+                            val function = call.optJSONObject("function") ?: continue
+                            input.put(
+                                JSONObject()
+                                    .put("type", "function_call")
+                                    .put("call_id", call.optString("id"))
+                                    .put("name", function.optString("name"))
+                                    .put("arguments", function.optString("arguments"))
+                            )
+                        }
+                    }
+                }
+                else -> input.put(
+                    JSONObject()
+                        .put("type", "message")
+                        .put("role", "user")
+                        .put("content", JSONArray().put(JSONObject().put("type", "input_text").put("text", message.optString("content"))))
+                )
+            }
+        }
+        val payload = JSONObject().put("model", model).put("input", input).put("stream", false)
+        payload.put("max_output_tokens", effectiveMaxTokens(provider, maxTokens))
+        if (instructions.isNotEmpty()) {
+            payload.put("instructions", instructions.toString())
+        }
+        val params = parameters(provider)
+        if (params.has("temperature")) {
+            payload.put("temperature", params.optDouble("temperature", 1.0))
+        }
+        if (params.has("topP")) {
+            payload.put("top_p", params.optDouble("topP", 1.0))
+        }
+        if (tools.length() > 0 && provider.optBoolean("enableToolCall", true)) {
+            val responseTools = JSONArray()
+            for (index in 0 until tools.length()) {
+                val function = tools.getJSONObject(index).optJSONObject("function") ?: continue
+                responseTools.put(
+                    JSONObject()
+                        .put("type", "function")
+                        .put("name", function.optString("name"))
+                        .put("description", function.optString("description"))
+                        .put("parameters", function.optJSONObject("parameters") ?: JSONObject().put("type", "object"))
+                )
+            }
+            payload.put("tools", responseTools)
+        }
+        val headers = JSONObject().put("Authorization", "Bearer " + key)
+        val result = post(url, payload.toString(), headers, provider)
+        if (!result.getBoolean("ok")) {
+            return result
+        }
+        val body = result.optJSONObject("body") ?: return failure("invalid response")
+        val output = body.optJSONArray("output") ?: return failure("missing output")
+        val text = StringBuilder()
+        val toolCalls = JSONArray()
+        for (index in 0 until output.length()) {
+            val item = output.getJSONObject(index)
+            when (item.optString("type")) {
+                "message" -> {
+                    val content = item.optJSONArray("content") ?: continue
+                    for (partIndex in 0 until content.length()) {
+                        val part = content.getJSONObject(partIndex)
+                        if (part.optString("type") == "output_text") {
+                            text.append(part.optString("text"))
+                        }
+                    }
+                }
+                "function_call" -> toolCalls.put(
+                    JSONObject()
+                        .put("id", item.optString("call_id"))
+                        .put("name", item.optString("name"))
+                        .put("arguments", item.optString("arguments"))
                 )
             }
         }
