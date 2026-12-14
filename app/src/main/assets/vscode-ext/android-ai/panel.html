@@ -57,6 +57,7 @@ button.secondary { background: var(--vscode-button-secondaryBackground, #3a3d41)
 <label>导入 / 导出 JSON</label>
 <textarea id='f_json' rows='5' placeholder='粘贴模型 JSON 后点导入'></textarea>
 <button id='importBtn' class='secondary'>导入</button>
+<button id='importFileBtn' class='secondary'>从文件导入</button>
 </div>
 <script>
 const vscode = acquireVsCodeApi();
@@ -180,6 +181,7 @@ document.getElementById('save').onclick = function () { vscode.postMessage({ typ
 document.getElementById('cancel').onclick = function () { currentId = ''; fill({}); };
 document.getElementById('exportBtn').onclick = function () { document.getElementById('f_json').value = JSON.stringify(state, null, 2); };
 document.getElementById('importBtn').onclick = function () { vscode.postMessage({ type: 'import', text: document.getElementById('f_json').value }); };
+document.getElementById('importFileBtn').onclick = function () { vscode.postMessage({ type: 'importFile' }); };
 window.addEventListener('message', function (event) {
   const message = event.data;
   if (message.type === 'providers') { render(message.data); }

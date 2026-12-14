@@ -284,7 +284,8 @@ function chatHtml() {
   <button id="context" class="secondary">带上当前文件</button>
   <button id="clear" class="secondary">清空</button>
   <button id="insert" class="secondary">插入代码</button>
-  <button id="settings" class="secondary">设置</button>
+  <button id="models" class="secondary">模型</button>
+  <button id="importModel" class="secondary">导入模型</button>
 </div>
 <div id="bar">
   <textarea id="input" placeholder="输入任务，Enter 发送，Shift+Enter 换行"></textarea>
@@ -343,8 +344,11 @@ function chatHtml() {
       vscode.postMessage({ type: 'insert', text: lastAssistant });
     }
   });
-  document.getElementById('settings').addEventListener('click', function () {
+  document.getElementById('models').addEventListener('click', function () {
     vscode.postMessage({ type: 'settings' });
+  });
+  document.getElementById('importModel').addEventListener('click', function () {
+    vscode.postMessage({ type: 'importFile' });
   });
   input.addEventListener('keydown', function (event) {
     if (event.key === 'Enter' && !event.shiftKey) {
@@ -449,6 +453,39 @@ function createInlineProvider() {
 }
 
 let modelsPanel = null;
+let aiStatusBar = null;
+
+async function importFromFile(panelRef) {
+  const picked = await vscode.window.showOpenDialog({
+    canSelectMany: false,
+    openLabel: '导入模型',
+    filters: { JSON: ['json'] }
+  });
+  if (!picked || picked.length === 0) {
+    return;
+  }
+  let text = '';
+  try {
+    const bytes = await vscode.workspace.fs.readFile(picked[0]);
+    text = Buffer.from(bytes).toString('utf8');
+  } catch (error) {
+    try {
+      const response = await fetch(picked[0].toString(true), { cache: 'no-store' });
+      text = await response.text();
+    } catch (fallback) {
+      vscode.window.showErrorMessage('读取文件失败: ' + fallback);
+      return;
+    }
+  }
+  const result = await nativeJson('/native/ai/providers', { action: 'import', text: text });
+  const count = result && result.providers ? result.providers.length : 0;
+  vscode.window.showInformationMessage('已导入模型，共 ' + count + ' 个配置');
+  if (panelRef) {
+    panelRef.webview.postMessage({ type: 'providers', data: result });
+  }
+}
+
+
 
 async function openModelsPanel(extensionUri) {
   if (modelsPanel) {
@@ -492,6 +529,8 @@ async function openModelsPanel(extensionUri) {
       const data = await nativeJson("/native/ai/providers", { action: "import", text: message.text });
       modelsPanel.webview.postMessage({ type: "providers", data: data });
       modelsPanel.webview.postMessage({ type: "notice", text: "导入完成" });
+    } else if (message.type === "importFile") {
+      await importFromFile(modelsPanel);
     }
   });
   modelsPanel.onDidDispose(function () {
@@ -501,6 +540,12 @@ async function openModelsPanel(extensionUri) {
 
 function activate(context) {
   inlineEnabled = Boolean(context.globalState.get('androidAi.inlineEnabled', false));
+  aiStatusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 95);
+  aiStatusBar.text = '$(server-process) AI 模型';
+  aiStatusBar.tooltip = '打开 AI 模型管理';
+  aiStatusBar.command = 'androidAi.models';
+  aiStatusBar.show();
+  context.subscriptions.push(aiStatusBar);
 
   context.subscriptions.push(vscode.commands.registerCommand('androidAi.open', function () {
     if (panel) {
@@ -520,6 +565,8 @@ function activate(context) {
         await agentRun(panel, message.text, Boolean(message.withContext));
       } else if (message.type === 'clear') {
         history = [];
+      } else if (message.type === 'importFile') {
+        await importFromFile(panel);
       } else if (message.type === 'insert') {
         await insertText(message.text || '');
       } else if (message.type === 'settings') {
