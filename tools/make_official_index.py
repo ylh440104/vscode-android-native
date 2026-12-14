@@ -197,6 +197,65 @@ html = """<!DOCTYPE html>
     console.error("workbench failed to start", error);
   }
 </script>
+<script>
+(function () {
+  var anchors = {};
+  var lastScan = 0;
+  function scan() {
+    anchors = {};
+    var all = document.querySelectorAll('[style*="anchor-name"]');
+    for (var i = 0; i < all.length; i++) {
+      var name = all[i].style.getPropertyValue("anchor-name");
+      if (name) {
+        anchors[name.trim()] = all[i];
+      }
+    }
+    lastScan = Date.now();
+  }
+  function position() {
+    var contents = document.querySelectorAll(".webview-overlay-content");
+    if (contents.length > 0) {
+      if (Date.now() - lastScan > 2000) {
+        scan();
+      }
+      for (var i = 0; i < contents.length; i++) {
+        var el = contents[i];
+        var name = (el.style.getPropertyValue("position-anchor") || "").trim();
+        var target = null;
+        if (name && anchors[name]) {
+          target = anchors[name];
+        }
+        if (!target && el.dataset && el.dataset.parentFlowToElementId) {
+          target = document.getElementById(el.dataset.parentFlowToElementId);
+        }
+        if (!target) {
+          if (Date.now() - lastScan > 250) {
+            scan();
+            if (name && anchors[name]) {
+              target = anchors[name];
+            }
+          }
+        }
+        if (!target) {
+          continue;
+        }
+        var rect = target.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) {
+          continue;
+        }
+        el.style.top = rect.top + "px";
+        el.style.left = rect.left + "px";
+        el.style.width = rect.width + "px";
+        el.style.height = rect.height + "px";
+        el.style.right = "auto";
+        el.style.bottom = "auto";
+      }
+    }
+    requestAnimationFrame(position);
+  }
+  requestAnimationFrame(position);
+})();
+</script>
 </html>
 """
 
