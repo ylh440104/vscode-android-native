@@ -79,6 +79,9 @@ jobs:
           curl -s --compressed "$BASE/out/vs/workbench/workbench.web.main.internal.js" -o app/src/main/assets/vscode-official/out/vs/workbench/workbench.web.main.internal.js
           curl -s --compressed "$BASE/out/vs/workbench/workbench.web.main.internal.css" -o app/src/main/assets/vscode-official/out/vs/workbench/workbench.web.main.internal.css
           mkdir -p app/src/main/assets/vscode-official/out/media
+          for media in code-icon.svg apple-dark.svg apple-light.svg github.svg google.svg letterpress-dark.svg letterpress-hcDark.svg letterpress-hcLight.svg letterpress-light.svg loading-dark.svg loading-hc.svg loading.svg microsoft-dark.svg microsoft-light.svg model-provider-claude.svg model-provider-gemini.svg model-provider-microsoft.svg opacity-background.png sessions-icon.svg; do
+            curl -s --compressed "$BASE/out/media/$media" -o "app/src/main/assets/vscode-official/out/media/$media"
+          done
           curl -s --compressed "$BASE/out/media/codicon.ttf" -o app/src/main/assets/vscode-official/out/media/codicon.ttf
           ls -l app/src/main/assets/vscode-official/out/media/codicon.ttf
           mkdir -p app/src/main/assets/vscode-official/out/vs/workbench/services/keybinding/browser/keyboardLayouts

@@ -25,6 +25,10 @@ replacements = [
         ".then(e=>{o(e)},e=>{Ne(e),console.error(e)})",
         ".then(e=>{o(e)},e=>{})"
     ),
+    (
+        '"https://www.vscode-unpkg.net/_lp/"',
+        '"https://appassets.androidplatform.net/assets/vscode-official/nls-packs/"'
+    ),
 ]
 
 changed = 0
