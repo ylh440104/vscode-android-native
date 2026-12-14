@@ -12,6 +12,14 @@ extensions_dir = sys.argv[1]
 output_root = sys.argv[2]
 locales = sys.argv[3].split(",")
 
+EXTRA_IDS = [
+    "vscode.github-authentication",
+    "vscode.github",
+    "vscode.microsoft-authentication",
+    "vscode.copilot",
+    "vscode.copilot-chat",
+]
+
 extensions = []
 for name in sorted(os.listdir(extensions_dir)):
     package_path = os.path.join(extensions_dir, name, "package.json")
@@ -58,5 +66,17 @@ for locale in locales:
         alias = os.path.join(os.path.dirname(target), "package")
         with open(alias, "wb") as handle:
             handle.write(data)
+
+for locale in locales:
+    for extension_id in EXTRA_IDS:
+        target = os.path.join(output_root, commit, version, locale, extension_id, "package.nls.json")
+        if os.path.isfile(target):
+            continue
+        alias_dir = os.path.join(output_root, commit, version, locale, extension_id)
+        os.makedirs(alias_dir, exist_ok=True)
+        for filename in ("package.nls.json", "package"):
+            with open(os.path.join(alias_dir, filename), "wb") as handle:
+                handle.write(b"{}")
+        stubbed += 1
 
 print("extensions", len(extensions), "downloaded", downloaded, "stubbed", stubbed)
