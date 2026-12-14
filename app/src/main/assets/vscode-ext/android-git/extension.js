@@ -58,8 +58,8 @@ class HistoryProvider {
       item.iconPath = new vscode.ThemeIcon('git-commit');
       item.contextValue = 'androidGitCommit';
       item.command = {
-        command: 'androidGit.showCommit',
-        title: 'Show commit',
+        command: 'androidGit.openCommit',
+        title: 'Open commit',
         arguments: [commit.hash]
       };
       item.hash = commit.hash;
@@ -256,6 +256,113 @@ function activate(context) {
       vscode.window.showInformationMessage('已推送');
     } else {
       vscode.window.showErrorMessage('推送失败: ' + (result.error || 'unknown'));
+    }
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.openCommit', async function (hash) {
+    const result = await call('/native/git/commit/files?hash=' + encodeURIComponent(hash));
+    const files = result.files || [];
+    if (files.length === 0) {
+      vscode.window.showInformationMessage('该提交没有文件变更');
+      return;
+    }
+    const items = files.map(function (file) {
+      return { label: file.path, description: file.changeType };
+    });
+    const picked = await vscode.window.showQuickPick(items, { placeHolder: '提交 ' + hash.slice(0, 8) + ' 的文件' });
+    if (picked) {
+      await openDiff(picked.label, hash, false);
+    }
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.createBranch', async function () {
+    const name = await vscode.window.showInputBox({ prompt: '新分支名称' });
+    if (!name) {
+      return;
+    }
+    const result = await call('/native/git/branch/create?name=' + encodeURIComponent(name) + '&checkout=true');
+    if (result && result.ok) {
+      await refresh();
+    } else {
+      vscode.window.showErrorMessage('创建分支失败: ' + (result.error || 'unknown'));
+    }
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.deleteBranch', async function () {
+    const info = await call('/native/git/branches');
+    const branches = (info.branches || []).filter(function (branch) { return branch.name !== info.current; });
+    if (branches.length === 0) {
+      vscode.window.showInformationMessage('没有可删除的分支');
+      return;
+    }
+    const picked = await vscode.window.showQuickPick(branches.map(function (branch) { return branch.name; }), { placeHolder: '删除分支' });
+    if (!picked) {
+      return;
+    }
+    const result = await call('/native/git/branch/delete?name=' + encodeURIComponent(picked));
+    if (result && result.ok) {
+      await refresh();
+    } else {
+      vscode.window.showErrorMessage('删除分支失败: ' + (result.error || 'unknown'));
+    }
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.merge', async function () {
+    const info = await call('/native/git/branches');
+    const branches = (info.branches || []).filter(function (branch) { return branch.name !== info.current; });
+    const picked = await vscode.window.showQuickPick(branches.map(function (branch) { return branch.name; }), { placeHolder: '合并分支到当前分支' });
+    if (!picked) {
+      return;
+    }
+    const result = await call('/native/git/merge?name=' + encodeURIComponent(picked));
+    if (result && result.conflicts) {
+      vscode.window.showWarningMessage('合并存在冲突，请解决后提交');
+    } else if (result && result.ok) {
+      vscode.window.showInformationMessage('已合并 ' + picked);
+    } else {
+      vscode.window.showErrorMessage('合并失败: ' + (result.error || result.status || 'unknown'));
+    }
+    await refresh();
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.stashSave', async function () {
+    const message = await vscode.window.showInputBox({ prompt: '暂存说明', value: 'WIP' });
+    const result = await call('/native/git/stash?action=create&message=' + encodeURIComponent(message || 'WIP'));
+    if (result && result.ok) {
+      await refresh();
+    } else {
+      vscode.window.showErrorMessage('暂存失败: ' + (result.error || 'unknown'));
+    }
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.stashApply', async function () {
+    const result = await call('/native/git/stash?action=apply&index=0');
+    if (result && result.ok) {
+      await refresh();
+    } else {
+      vscode.window.showErrorMessage('应用暂存失败: ' + (result.error || 'unknown'));
+    }
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.stashPop', async function () {
+    const result = await call('/native/git/stash?action=pop&index=0');
+    if (result && result.ok) {
+      await refresh();
+    } else {
+      vscode.window.showErrorMessage('弹出暂存失败: ' + (result.error || 'unknown'));
+    }
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidGit.createTag', async function () {
+    const name = await vscode.window.showInputBox({ prompt: '标签名称' });
+    if (!name) {
+      return;
+    }
+    const result = await call('/native/git/tag/create?name=' + encodeURIComponent(name));
+    if (result && result.ok) {
+      vscode.window.showInformationMessage('已创建标签 ' + name);
+    } else {
+      vscode.window.showErrorMessage('创建标签失败: ' + (result.error || 'unknown'));
     }
   }));
 

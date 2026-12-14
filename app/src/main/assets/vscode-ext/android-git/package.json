@@ -70,6 +70,46 @@
         "command": "androidGit.showCommit",
         "title": "%command.showCommit%",
         "icon": "$(git-commit)"
+      },
+      {
+        "command": "androidGit.openCommit",
+        "title": "%command.openCommit%",
+        "icon": "$(git-commit)"
+      },
+      {
+        "command": "androidGit.createBranch",
+        "title": "%command.createBranch%",
+        "icon": "$(git-branch)"
+      },
+      {
+        "command": "androidGit.deleteBranch",
+        "title": "%command.deleteBranch%",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "androidGit.merge",
+        "title": "%command.merge%",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "androidGit.stashSave",
+        "title": "%command.stashSave%",
+        "icon": "$(archive)"
+      },
+      {
+        "command": "androidGit.stashApply",
+        "title": "%command.stashApply%",
+        "icon": "$(history)"
+      },
+      {
+        "command": "androidGit.stashPop",
+        "title": "%command.stashPop%",
+        "icon": "$(archive)"
+      },
+      {
+        "command": "androidGit.createTag",
+        "title": "%command.createTag%",
+        "icon": "$(tag)"
       }
     ],
     "views": {
@@ -93,6 +133,22 @@
         {
           "command": "androidGit.push",
           "group": "navigation"
+        },
+        {
+          "command": "androidGit.createBranch",
+          "group": "1_android"
+        },
+        {
+          "command": "androidGit.stashSave",
+          "group": "1_android"
+        },
+        {
+          "command": "androidGit.stashPop",
+          "group": "1_android"
+        },
+        {
+          "command": "androidGit.merge",
+          "group": "1_android"
         }
       ],
       "scm/resourceState/context": [
@@ -115,7 +171,7 @@
       ],
       "view/item/context": [
         {
-          "command": "androidGit.showCommit",
+          "command": "androidGit.openCommit",
           "when": "view == androidGit.history && viewItem == androidGitCommit",
           "group": "inline"
         }
@@ -135,6 +191,30 @@
         },
         {
           "command": "androidGit.push"
+        },
+        {
+          "command": "androidGit.openCommit"
+        },
+        {
+          "command": "androidGit.createBranch"
+        },
+        {
+          "command": "androidGit.deleteBranch"
+        },
+        {
+          "command": "androidGit.merge"
+        },
+        {
+          "command": "androidGit.stashSave"
+        },
+        {
+          "command": "androidGit.stashApply"
+        },
+        {
+          "command": "androidGit.stashPop"
+        },
+        {
+          "command": "androidGit.createTag"
         }
       ]
     },

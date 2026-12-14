@@ -56,6 +56,14 @@ class NativeFs(
                 "/native/git/branches" -> gitBranches()
                 "/native/git/checkout" -> gitCheckout(params)
                 "/native/git/diff" -> gitDiff(params)
+                "/native/git/commit/files" -> gitCommitFiles(params)
+                "/native/git/branch/create" -> gitBranchCreate(params)
+                "/native/git/branch/delete" -> gitBranchDelete(params)
+                "/native/git/merge" -> gitMerge(params)
+                "/native/git/stash" -> gitStash(params)
+                "/native/git/tags" -> gitTags()
+                "/native/git/tag/create" -> gitTagCreate(params)
+                "/native/fs/search" -> search(params)
                 "/native/lang/complete" -> text(languageService.complete(params["path"] ?: "/", (params["line"] ?: "0").toIntOrNull() ?: 0, (params["column"] ?: "0").toIntOrNull() ?: 0))
                 "/native/lang/hover" -> text(languageService.hover(params["path"] ?: "/", (params["line"] ?: "0").toIntOrNull() ?: 0, (params["column"] ?: "0").toIntOrNull() ?: 0))
                 "/native/lang/symbols" -> text(languageService.symbols(params["path"] ?: "/"))
@@ -141,6 +149,111 @@ class NativeFs(
         return json(JSONObject().put("ok", from.renameTo(to)))
     }
 
+
+    private fun gitCommitFiles(params: Map<String, String>): WebResourceResponse {
+        return json(JSONObject().put("files", nativeGit().commitFiles(params["hash"] ?: "")))
+    }
+
+    private fun gitBranchCreate(params: Map<String, String>): WebResourceResponse {
+        return json(nativeGit().createBranch(params["name"] ?: "", params["checkout"]?.toBooleanStrictOrNull() ?: false))
+    }
+
+    private fun gitBranchDelete(params: Map<String, String>): WebResourceResponse {
+        return json(nativeGit().deleteBranch(params["name"] ?: ""))
+    }
+
+    private fun gitMerge(params: Map<String, String>): WebResourceResponse {
+        return json(nativeGit().merge(params["name"] ?: "", params["message"] ?: ("Merge " + (params["name"] ?: ""))))
+    }
+
+    private fun gitStash(params: Map<String, String>): WebResourceResponse {
+        return json(
+            nativeGit().stash(
+                params["action"] ?: "create",
+                params["message"] ?: "WIP",
+                params["index"]?.toIntOrNull() ?: 0
+            )
+        )
+    }
+
+    private fun gitTags(): WebResourceResponse {
+        return json(JSONObject().put("tags", nativeGit().tags()))
+    }
+
+    private fun gitTagCreate(params: Map<String, String>): WebResourceResponse {
+        return json(nativeGit().createTag(params["name"] ?: "", params["message"] ?: ""))
+    }
+
+    private fun search(params: Map<String, String>): WebResourceResponse {
+        val query = params["query"] ?: ""
+        val matches = JSONArray()
+        if (query.isEmpty()) {
+            return json(JSONObject().put("matches", matches))
+        }
+        val useRegex = params["regex"]?.toBooleanStrictOrNull() ?: false
+        val caseSensitive = params["case"]?.toBooleanStrictOrNull() ?: false
+        val limit = params["limit"]?.toIntOrNull() ?: 300
+        val base = resolve(params["path"] ?: "/")
+        val pattern = if (useRegex) {
+            runCatching { Regex(if (caseSensitive) query else "(?i)" + query) }.getOrNull()
+        } else {
+            null
+        }
+        val needle = if (caseSensitive) query else query.lowercase()
+        val queue = ArrayDeque<File>()
+        queue.add(base)
+        var visited = 0
+        while (queue.isNotEmpty() && matches.length() < limit && visited < 20000) {
+            val current = queue.removeFirst()
+            visited += 1
+            val children = current.listFiles() ?: continue
+            for (child in children) {
+                if (child.isDirectory) {
+                    val name = child.name
+                    if (name == ".git" || name == "node_modules" || name == "build" || name == ".gradle") {
+                        continue
+                    }
+                    queue.add(child)
+                    continue
+                }
+                if (matches.length() >= limit) {
+                    break
+                }
+                if (child.length() > 2_000_000L) {
+                    continue
+                }
+                val relative = child.absolutePath.removePrefix(root.absolutePath).replace('\\', '/')
+                val lines = runCatching { child.readLines() }.getOrNull() ?: continue
+                for ((index, line) in lines.withIndex()) {
+                    val hit = if (pattern != null) {
+                        pattern.containsMatchIn(line)
+                    } else {
+                        (if (caseSensitive) line else line.lowercase()).contains(needle)
+                    }
+                    if (!hit) {
+                        continue
+                    }
+                    val column = if (pattern != null) {
+                        pattern.find(line)?.range?.first ?: 0
+                    } else {
+                        (if (caseSensitive) line else line.lowercase()).indexOf(needle)
+                    }
+                    matches.put(
+                        JSONObject()
+                            .put("path", if (relative.startsWith("/")) relative else "/" + relative)
+                            .put("line", index)
+                            .put("column", maxOf(column, 0))
+                            .put("length", if (pattern != null) (pattern.find(line)?.value?.length ?: query.length) else query.length)
+                            .put("text", if (line.length > 400) line.substring(0, 400) else line)
+                    )
+                    if (matches.length() >= limit) {
+                        break
+                    }
+                }
+            }
+        }
+        return json(JSONObject().put("matches", matches).put("limitHit", matches.length() >= limit))
+    }
 
     private fun nativeGit(): NativeGit = NativeGit(root)
 

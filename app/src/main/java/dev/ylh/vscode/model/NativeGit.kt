@@ -1,6 +1,7 @@
 package dev.ylh.vscode.model
 
 import org.eclipse.jgit.api.Git
+import org.eclipse.jgit.api.MergeResult
 import org.eclipse.jgit.diff.DiffEntry
 import org.eclipse.jgit.diff.DiffFormatter
 import org.eclipse.jgit.lib.Constants
@@ -208,6 +209,133 @@ class NativeGit(private val root: File) {
                     .call()
                 JSONObject().put("ok", true).put("commit", commit.name).put("branch", repo.branch)
             }.getOrElse { JSONObject().put("ok", false).put("error", it.message ?: "commit failed") }
+        }
+    }
+
+    fun createBranch(name: String, checkout: Boolean): JSONObject {
+        val repository = open() ?: return JSONObject().put("ok", false)
+        return repository.use { repo ->
+            runCatching {
+                val git = Git(repo)
+                git.branchCreate().setName(name).setStartPoint(Constants.HEAD).call()
+                if (checkout) {
+                    git.checkout().setName(name).call()
+                }
+                JSONObject().put("ok", true).put("branch", repo.branch)
+            }.getOrElse { JSONObject().put("ok", false).put("error", it.message ?: "branch create failed") }
+        }
+    }
+
+    fun deleteBranch(name: String): JSONObject {
+        val repository = open() ?: return JSONObject().put("ok", false)
+        return repository.use { repo ->
+            runCatching {
+                Git(repo).branchDelete().setBranchNames(name).call()
+                JSONObject().put("ok", true)
+            }.getOrElse { JSONObject().put("ok", false).put("error", it.message ?: "branch delete failed") }
+        }
+    }
+
+    fun merge(name: String, message: String): JSONObject {
+        val repository = open() ?: return JSONObject().put("ok", false)
+        return repository.use { repo ->
+            runCatching {
+                val commit = repo.resolve(name)
+                    ?: return@runCatching JSONObject().put("ok", false).put("error", "unknown branch")
+                val result = Git(repo).merge().include(commit).setMessage(message).call()
+                val status = result.mergeStatus
+                JSONObject()
+                    .put("ok", status == org.eclipse.jgit.api.MergeResult.MergeStatus.MERGED || status == org.eclipse.jgit.api.MergeResult.MergeStatus.ALREADY_UP_TO_DATE)
+                    .put("status", status.name)
+                    .put("conflicts", status == org.eclipse.jgit.api.MergeResult.MergeStatus.CONFLICTING)
+            }.getOrElse { JSONObject().put("ok", false).put("error", it.message ?: "merge failed") }
+        }
+    }
+
+    fun stash(action: String, message: String, index: Int): JSONObject {
+        val repository = open() ?: return JSONObject().put("ok", false)
+        return repository.use { repo ->
+            runCatching {
+                val git = Git(repo)
+                when (action) {
+                    "create" -> {
+                        val commit = git.stashCreate().setWorkingDirectoryMessage(message).call()
+                        JSONObject().put("ok", commit != null).put("commit", commit?.name ?: "")
+                    }
+                    "list" -> {
+                        val entries = JSONArray()
+                        git.stashList().call().forEach { entry ->
+                            entries.put(
+                                JSONObject()
+                                    .put("hash", entry.name)
+                                    .put("message", entry.shortMessage)
+                                    .put("time", entry.commitTime.toLong() * 1000L)
+                            )
+                        }
+                        JSONObject().put("ok", true).put("entries", entries)
+                    }
+                    "apply", "pop" -> {
+                        git.stashApply().setStashRef("stash@{" + index + "}").call()
+                        if (action == "pop") {
+                            git.stashDrop().setStashRef(index).call()
+                        }
+                        JSONObject().put("ok", true)
+                    }
+                    else -> JSONObject().put("ok", false).put("error", "unknown stash action")
+                }
+            }.getOrElse { JSONObject().put("ok", false).put("error", it.message ?: "stash failed") }
+        }
+    }
+
+    fun tags(): JSONArray {
+        val repository = open() ?: return JSONArray()
+        return repository.use { repo ->
+            val result = JSONArray()
+            runCatching {
+                repo.refDatabase.getRefsByPrefix(Constants.R_TAGS).forEach { ref ->
+                    result.put(JSONObject().put("name", Repository.shortenRefName(ref.name)).put("hash", ref.objectId?.name ?: ""))
+                }
+            }
+            result
+        }
+    }
+
+    fun createTag(name: String, message: String): JSONObject {
+        val repository = open() ?: return JSONObject().put("ok", false)
+        return repository.use { repo ->
+            runCatching {
+                val command = Git(repo).tag().setName(name)
+                if (message.isNotBlank()) {
+                    command.setMessage(message)
+                }
+                command.call()
+                JSONObject().put("ok", true)
+            }.getOrElse { JSONObject().put("ok", false).put("error", it.message ?: "tag failed") }
+        }
+    }
+
+    fun commitFiles(hash: String): JSONArray {
+        val repository = open() ?: return JSONArray()
+        return repository.use { repo ->
+            val result = JSONArray()
+            runCatching {
+                val walk = RevWalk(repo)
+                val parsed = walk.parseCommit(ObjectId.fromString(hash))
+                val parent = if (parsed.parentCount > 0) walk.parseCommit(parsed.getParent(0)) else null
+                val entries = Git(repo).diff()
+                    .setOldTree(treeIterator(repo, parent?.tree?.id?.name))
+                    .setNewTree(treeIterator(repo, parsed.tree.id.name))
+                    .call()
+                entries.forEach { entry ->
+                    val path = if (entry.changeType == DiffEntry.ChangeType.DELETE) entry.oldPath else entry.newPath
+                    result.put(
+                        JSONObject()
+                            .put("path", path)
+                            .put("changeType", entry.changeType.name)
+                    )
+                }
+            }
+            result
         }
     }
 

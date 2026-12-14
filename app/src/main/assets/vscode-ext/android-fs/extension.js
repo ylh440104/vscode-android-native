@@ -94,10 +94,44 @@ class AndroidFileSystemProvider {
   }
 }
 
+function registerSearch(context) {
+  const provider = {
+    provideTextSearchResults: async function (query, options, progress, token) {
+      const params = {
+        query: query.pattern,
+        regex: query.isRegExp ? 'true' : 'false',
+        case: query.isCaseSensitive ? 'true' : 'false',
+        limit: '300'
+      };
+      const result = await request('search', params);
+      const matches = result.matches || [];
+      for (const match of matches) {
+        if (token && token.isCancellationRequested) {
+          break;
+        }
+        const line = Number(match.line) || 0;
+        const column = Number(match.column) || 0;
+        const length = Number(match.length) || 1;
+        progress.report({
+          uri: vscode.Uri.parse('android:' + match.path),
+          ranges: [new vscode.Range(line, column, line, column + length)],
+          preview: {
+            text: String(match.text || ''),
+            matches: [new vscode.Range(0, column, 0, column + length)]
+          }
+        });
+      }
+      return { limitHit: Boolean(result.limitHit) };
+    }
+  };
+  context.subscriptions.push(vscode.workspace.registerTextSearchProvider('android', provider));
+}
+
 function activate(context) {
   const provider = new AndroidFileSystemProvider();
   context.subscriptions.push(vscode.workspace.registerFileSystemProvider('android', provider, { isCaseSensitive: true }));
   console.log('[android-fs] provider registered');
+  registerSearch(context);
   context.subscriptions.push(vscode.commands.registerCommand('androidFs.openWorkspace', async function () {
     await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.parse('android:/'), { forceNewWindow: false });
   }));

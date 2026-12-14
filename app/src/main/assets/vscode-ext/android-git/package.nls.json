@@ -16,5 +16,13 @@
   "config.owner": "GitHub 用户名",
   "config.repo": "GitHub 仓库名",
   "config.token": "GitHub 访问令牌",
-  "config.branch": "推送分支"
+  "config.branch": "推送分支",
+  "command.openCommit": "查看提交文件",
+  "command.createBranch": "新建分支",
+  "command.deleteBranch": "删除分支",
+  "command.merge": "合并分支",
+  "command.stashSave": "暂存更改",
+  "command.stashApply": "应用暂存",
+  "command.stashPop": "弹出暂存",
+  "command.createTag": "创建标签"
 }
