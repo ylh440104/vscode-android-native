@@ -55,5 +55,8 @@ for locale in locales:
         os.makedirs(os.path.dirname(target), exist_ok=True)
         with open(target, "wb") as handle:
             handle.write(data)
+        alias = os.path.join(os.path.dirname(target), "package")
+        with open(alias, "wb") as handle:
+            handle.write(data)
 
 print("extensions", len(extensions), "downloaded", downloaded, "stubbed", stubbed)
