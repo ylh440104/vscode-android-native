@@ -33,6 +33,7 @@ product = {
     "webEndpointUrlTemplate": base,
     "webviewContentExternalBaseUrlTemplate": base + "/out/vs/workbench/contrib/webview/browser/pre/",
     "extensionsGallery": {
+        "nlsBaseUrl": "https://appassets.androidplatform.net/assets/vscode-official/_lp/",
         "serviceUrl": "http://127.0.0.1:8123/native/gallery",
         "itemUrl": "https://open-vsx.org/extension/{publisher}/{name}",
         "publisherUrl": "https://open-vsx.org/publisher/{publisher}",
@@ -161,7 +162,7 @@ html = """<!DOCTYPE html>
     }
     var source = locale === "en" ? "nls.messages.js" : "nls.messages." + locale + ".js";
     console.log("[android-i18n] locale=" + locale + " source=" + source);
-    document.write("<script src=\"" + source + "\"><" + "/script>");
+    document.write("<script src=\\"" + source + "\\"><" + "/script>");
   })();
 </script>
 <script>
