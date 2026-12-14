@@ -501,6 +501,9 @@ async function openModelsPanel(extensionUri) {
 
 function activate(context) {
   inlineEnabled = Boolean(context.globalState.get('androidAi.inlineEnabled', false));
+  fetch(String(context.extensionUri) + '/panel.html', { cache: 'no-store' })
+    .then(function (response) { console.log('[android-ai] panel asset ' + response.status); })
+    .catch(function (error) { console.log('[android-ai] panel asset failed ' + error); });
 
   context.subscriptions.push(vscode.commands.registerCommand('androidAi.open', function () {
     if (panel) {
