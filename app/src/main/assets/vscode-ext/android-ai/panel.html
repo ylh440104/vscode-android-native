@@ -61,7 +61,6 @@ button.secondary { background: var(--vscode-button-secondaryBackground, #3a3d41)
 </div>
 <script>
 const vscode = acquireVsCodeApi();
-console.log('[android-ai] model panel loaded');
 const TYPES = [['OPENAI','OpenAI'],['OPENAI_GENERIC','OpenAI 兼容'],['OPENAI_RESPONSES','OpenAI Responses'],['OPENAI_RESPONSES_GENERIC','Responses 兼容'],['OPENAI_CODEX','OpenAI Codex'],['DEEPSEEK','DeepSeek'],['MOONSHOT','Kimi'],['ZHIPU','智谱 GLM'],['ALIYUN','阿里云通义'],['SILICONFLOW','硅基流动'],['OPENROUTER','OpenRouter'],['MISTRAL','Mistral'],['XAI','xAI Grok'],['NVIDIA','NVIDIA NIM'],['MINIMAX','MiniMax'],['DOUBAO','豆包'],['ANTHROPIC','Anthropic'],['ANTHROPIC_GENERIC','Anthropic 兼容'],['GOOGLE','Google Gemini'],['GEMINI_GENERIC','Gemini 兼容'],['OLLAMA','Ollama 本地'],['LMSTUDIO','LM Studio 本地'],['OTHER','其他']];
 const list = document.getElementById('list');
 const status = document.getElementById('status');

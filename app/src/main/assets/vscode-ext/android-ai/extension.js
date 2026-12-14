@@ -294,7 +294,6 @@ function chatHtml() {
 </div>
 <script>
   const vscode = acquireVsCodeApi();
-  console.log('[android-ai] chat panel loaded');
   const log = document.getElementById('log');
   const input = document.getElementById('input');
   let lastAssistant = '';
@@ -750,7 +749,6 @@ function activate(context) {
   aiStatusBar.tooltip = '打开 AI 模型管理';
   aiStatusBar.command = 'androidAi.focusChat';
   aiStatusBar.show();
-  setTimeout(function () { vscode.commands.executeCommand('androidAi.openPanel'); }, 10000);
   context.subscriptions.push(aiStatusBar);
 
   context.subscriptions.push(vscode.commands.registerCommand('androidAi.open', function () {

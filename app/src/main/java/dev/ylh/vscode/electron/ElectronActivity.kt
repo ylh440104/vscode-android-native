@@ -104,9 +104,6 @@ class ElectronActivity : ComponentActivity() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val url = request.url
                 val path = url.path ?: return null
-                if (url.host != "appassets.androidplatform.net" || path.contains("webview")) {
-                    android.util.Log.i("WebviewReq", url.toString())
-                }
                 if (url.host != "appassets.androidplatform.net") {
                     if (url.host?.endsWith("vscode-cdn.net") == true) {
                         val local = cdnLocalPath(path)
@@ -114,7 +111,6 @@ class ElectronActivity : ComponentActivity() {
                             val assetPath = "vscode-official" + local
                             runCatching {
                                 val stream = assets.open(assetPath)
-                                android.util.Log.i("WebviewReq", "local " + assetPath)
                                 return WebResourceResponse(
                                     mimeFor(assetPath),
                                     "utf-8",
