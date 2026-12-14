@@ -108,6 +108,28 @@ class ElectronActivity : ComponentActivity() {
                     android.util.Log.i("WebviewReq", url.toString())
                 }
                 if (url.host != "appassets.androidplatform.net") {
+                    if (url.host?.endsWith("vscode-cdn.net") == true) {
+                        val local = cdnLocalPath(path)
+                        if (local != null) {
+                            val assetPath = "vscode-official" + local
+                            runCatching {
+                                val stream = assets.open(assetPath)
+                                android.util.Log.i("WebviewReq", "local " + assetPath)
+                                return WebResourceResponse(
+                                    mimeFor(assetPath),
+                                    "utf-8",
+                                    200,
+                                    "OK",
+                                    mapOf(
+                                        "Access-Control-Allow-Origin" to "*",
+                                        "Cross-Origin-Resource-Policy" to "cross-origin",
+                                        "Cache-Control" to "no-cache"
+                                    ),
+                                    stream
+                                )
+                            }
+                        }
+                    }
                     return null
                 }
                 if (path.startsWith("/native/store/files/")) {
@@ -192,6 +214,34 @@ class ElectronActivity : ComponentActivity() {
         }
         val insert = position + marker.length
         return html.substring(0, insert) + builder.toString() + html.substring(insert)
+    }
+
+    private fun cdnLocalPath(path: String): String? {
+        val outIndex = path.indexOf("/out/")
+        if (outIndex >= 0) {
+            return path.substring(outIndex)
+        }
+        val extensionIndex = path.indexOf("/extensions/")
+        if (extensionIndex >= 0) {
+            return path.substring(extensionIndex)
+        }
+        if (path.endsWith("/product.json")) {
+            return "/product.json"
+        }
+        return null
+    }
+
+    private fun mimeFor(path: String): String = when {
+        path.endsWith(".js") || path.endsWith(".mjs") -> "application/javascript"
+        path.endsWith(".css") -> "text/css"
+        path.endsWith(".html") -> "text/html"
+        path.endsWith(".json") -> "application/json"
+        path.endsWith(".svg") -> "image/svg+xml"
+        path.endsWith(".png") -> "image/png"
+        path.endsWith(".wasm") -> "application/wasm"
+        path.endsWith(".ttf") -> "font/ttf"
+        path.endsWith(".woff2") -> "font/woff2"
+        else -> "application/octet-stream"
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {

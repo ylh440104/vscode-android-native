@@ -294,6 +294,7 @@ function chatHtml() {
 </div>
 <script>
   const vscode = acquireVsCodeApi();
+  console.log('[android-ai] chat panel loaded');
   const log = document.getElementById('log');
   const input = document.getElementById('input');
   let lastAssistant = '';
