@@ -144,7 +144,7 @@ jobs:
           curl -s --compressed "$BASE/extensions/markdown-language-features/dist/browser/serverWorkerMain.js" -o app/src/main/assets/vscode-official/extensions/markdown-language-features/dist/browser/serverWorkerMain.js
           curl -s --compressed "$BASE/extensions/json-language-features/server/dist/browser/jsonServerMain.js" -o app/src/main/assets/vscode-official/extensions/json-language-features/server/dist/browser/jsonServerMain.js
           python3 tools/fetch_builtin_web.py app/src/main/assets/vscode-official/extensions
-          python3 tools/fetch_nls_manifests.py app/src/main/assets/vscode-official/extensions app/src/main/assets/vscode-official/_lp zh-cn,zh-tw
+          python3 tools/fetch_nls_manifests.py app/src/main/assets/vscode-official/extensions app/src/main/assets/vscode-official/nls-packs zh-cn,zh-tw
           python3 tools/patch_builtins.py app/src/main/assets/vscode-official/out/vs/workbench/workbench.web.main.internal.js app/src/main/assets/vscode-official/extensions android-
           python3 tools/make_official_index.py
           du -sh app/src/main/assets/vscode-official

@@ -33,7 +33,7 @@ product = {
     "webEndpointUrlTemplate": base,
     "webviewContentExternalBaseUrlTemplate": base + "/out/vs/workbench/contrib/webview/browser/pre/",
     "extensionsGallery": {
-        "nlsBaseUrl": "https://appassets.androidplatform.net/assets/vscode-official/_lp/",
+        "nlsBaseUrl": "https://appassets.androidplatform.net/assets/vscode-official/nls-packs/",
         "serviceUrl": "http://127.0.0.1:8123/native/gallery",
         "itemUrl": "https://open-vsx.org/extension/{publisher}/{name}",
         "publisherUrl": "https://open-vsx.org/publisher/{publisher}",
