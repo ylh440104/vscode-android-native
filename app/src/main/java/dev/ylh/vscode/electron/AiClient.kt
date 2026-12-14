@@ -8,54 +8,93 @@ import java.net.URL
 
 object AiClient {
 
-    private fun configFile(root: File) = File(root.parentFile ?: root, "ai.json")
-
-    fun loadConfig(root: File): JSONObject {
-        val file = configFile(root)
-        return runCatching { JSONObject(file.readText()) }.getOrElse { JSONObject() }
-    }
-
-    fun saveConfig(root: File, body: JSONObject): JSONObject {
-        val merged = loadConfig(root)
-        for (name in listOf("baseUrl", "key", "model", "maxTokens", "provider")) {
-            if (body.has(name)) {
-                merged.put(name, body.get(name))
+    fun chat(root: File, messages: JSONArray, tools: JSONArray, maxTokens: Int, providerId: String): JSONObject {
+        val store = ModelStore.load(root)
+        val provider = if (providerId.isNotBlank()) {
+            ModelStore.find(store, providerId) ?: ModelStore.active(root)
+        } else {
+            ModelStore.active(root)
+        } ?: return failure("no model configured")
+        val family = ModelStore.family(provider)
+        val model = ModelStore.firstModel(provider)
+        if (model.isBlank()) {
+            return failure("model name is empty")
+        }
+        val pool = provider.optJSONArray("keyPool") ?: JSONArray()
+        var attempts = 0
+        for (index in 0 until pool.length()) {
+            if (pool.optJSONObject(index)?.optBoolean("isEnabled", true) == true) {
+                attempts += 1
             }
         }
-        configFile(root).writeText(merged.toString())
-        return merged
-    }
-
-    fun chat(root: File, messages: JSONArray, tools: JSONArray, maxTokens: Int): JSONObject {
-        val config = loadConfig(root)
-        val provider = config.optString("provider").ifBlank { "openai" }
-        return if (provider == "anthropic") {
-            chatAnthropic(config, messages, tools, maxTokens)
-        } else {
-            chatOpenAi(config, messages, tools, maxTokens)
+        if (attempts == 0) {
+            attempts = if (provider.optString("apiKey").isNotBlank()) 1 else 1
         }
+        var lastError = failure("no api key")
+        for (attempt in 0 until attempts) {
+            val picked = ModelStore.pickKey(provider) ?: return failure("no available api key")
+            val key = picked.first
+            val keyIndex = picked.second
+            val result = when (family) {
+                "anthropic" -> requestAnthropic(provider, model, key, messages, tools, maxTokens)
+                "gemini" -> requestGemini(provider, model, key, messages, tools, maxTokens)
+                else -> requestOpenAi(provider, model, key, messages, tools, maxTokens)
+            }
+            if (result.optBoolean("ok")) {
+                ModelStore.markKeyUsed(root, provider.optString("id"), keyIndex, true)
+                return result
+            }
+            ModelStore.markKeyUsed(root, provider.optString("id"), keyIndex, false)
+            lastError = result
+            if (result.optInt("status", 0) == 0) {
+                break
+            }
+        }
+        return lastError
     }
 
-    private fun chatOpenAi(config: JSONObject, messages: JSONArray, tools: JSONArray, maxTokens: Int): JSONObject {
-        val baseUrl = config.optString("baseUrl").ifBlank { "https://api.openai.com/v1" }.trimEnd('/')
-        val url = if (baseUrl.endsWith("/chat/completions")) baseUrl else baseUrl + "/chat/completions"
+    private fun parameters(provider: JSONObject): JSONObject = provider.optJSONObject("parameters") ?: JSONObject()
+
+    private fun effectiveMaxTokens(provider: JSONObject, maxTokens: Int): Int {
+        if (maxTokens > 0) {
+            return maxTokens
+        }
+        val value = parameters(provider).optInt("maxTokens", 0)
+        return if (value > 0) value else 2048
+    }
+
+    private fun requestOpenAi(provider: JSONObject, model: String, key: String, messages: JSONArray, tools: JSONArray, maxTokens: Int): JSONObject {
+        val url = ModelStore.endpointFor(provider)
         val payload = JSONObject()
-            .put("model", config.optString("model").ifBlank { "gpt-4o-mini" })
+            .put("model", model)
             .put("messages", messages)
             .put("stream", false)
-            .put("max_tokens", if (maxTokens > 0) maxTokens else config.optInt("maxTokens", 1200))
-        if (tools.length() > 0) {
+        payload.put("max_tokens", effectiveMaxTokens(provider, maxTokens))
+        val params = parameters(provider)
+        if (params.has("temperature")) {
+            payload.put("temperature", params.optDouble("temperature", 1.0))
+        }
+        if (params.has("topP")) {
+            payload.put("top_p", params.optDouble("topP", 1.0))
+        }
+        if (params.optDouble("presencePenalty", 0.0) != 0.0) {
+            payload.put("presence_penalty", params.optDouble("presencePenalty", 0.0))
+        }
+        if (params.optDouble("frequencyPenalty", 0.0) != 0.0) {
+            payload.put("frequency_penalty", params.optDouble("frequencyPenalty", 0.0))
+        }
+        if (tools.length() > 0 && provider.optBoolean("enableToolCall", true)) {
             payload.put("tools", tools)
             payload.put("tool_choice", "auto")
         }
-        val result = post(url, payload.toString(), config.optString("key"), null)
+        val headers = JSONObject().put("Authorization", "Bearer " + key)
+        val result = post(url, payload.toString(), headers, provider)
         if (!result.getBoolean("ok")) {
             return result
         }
         val body = result.optJSONObject("body") ?: return failure("invalid response")
         val message = body.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
             ?: return failure("missing choices")
-        val content = message.optString("content")
         val toolCalls = JSONArray()
         message.optJSONArray("tool_calls")?.let { calls ->
             for (index in 0 until calls.length()) {
@@ -69,26 +108,24 @@ object AiClient {
                 )
             }
         }
-        return JSONObject().put("ok", true).put("content", content).put("toolCalls", toolCalls)
+        return JSONObject().put("ok", true).put("content", message.optString("content")).put("toolCalls", toolCalls)
     }
 
-    private fun chatAnthropic(config: JSONObject, messages: JSONArray, tools: JSONArray, maxTokens: Int): JSONObject {
-        val baseUrl = config.optString("baseUrl").ifBlank { "https://api.anthropic.com/v1" }.trimEnd('/')
-        val url = if (baseUrl.endsWith("/messages")) baseUrl else baseUrl + "/messages"
+    private fun requestAnthropic(provider: JSONObject, model: String, key: String, messages: JSONArray, tools: JSONArray, maxTokens: Int): JSONObject {
+        val url = ModelStore.endpointFor(provider)
         val system = StringBuilder()
         val converted = JSONArray()
         for (index in 0 until messages.length()) {
             val message = messages.getJSONObject(index)
             val role = message.optString("role")
-            if (role == "system") {
-                if (system.isNotEmpty()) {
-                    system.append("\n")
+            when (role) {
+                "system" -> {
+                    if (system.isNotEmpty()) {
+                        system.append("\n")
+                    }
+                    system.append(message.optString("content"))
                 }
-                system.append(message.optString("content"))
-                continue
-            }
-            if (role == "tool") {
-                converted.put(
+                "tool" -> converted.put(
                     JSONObject()
                         .put("role", "user")
                         .put(
@@ -101,32 +138,40 @@ object AiClient {
                             )
                         )
                 )
-                continue
+                else -> converted.put(JSONObject().put("role", role).put("content", message.optString("content")))
             }
-            converted.put(JSONObject().put("role", role).put("content", message.optString("content")))
         }
         val payload = JSONObject()
-            .put("model", config.optString("model").ifBlank { "claude-3-5-sonnet-latest" })
-            .put("max_tokens", if (maxTokens > 0) maxTokens else config.optInt("maxTokens", 1200))
+            .put("model", model)
+            .put("max_tokens", effectiveMaxTokens(provider, maxTokens))
             .put("messages", converted)
         if (system.isNotEmpty()) {
             payload.put("system", system.toString())
         }
-        if (tools.length() > 0) {
+        val params = parameters(provider)
+        if (params.has("temperature")) {
+            payload.put("temperature", params.optDouble("temperature", 1.0))
+        }
+        if (params.has("topP")) {
+            payload.put("top_p", params.optDouble("topP", 1.0))
+        }
+        if (tools.length() > 0 && provider.optBoolean("enableToolCall", true)) {
             val anthropicTools = JSONArray()
             for (index in 0 until tools.length()) {
-                val tool = tools.getJSONObject(index)
-                val function = tool.optJSONObject("function") ?: continue
+                val function = tools.getJSONObject(index).optJSONObject("function") ?: continue
                 anthropicTools.put(
                     JSONObject()
                         .put("name", function.optString("name"))
                         .put("description", function.optString("description"))
-                        .put("input_schema", function.optJSONObject("parameters") ?: JSONObject())
+                        .put("input_schema", function.optJSONObject("parameters") ?: JSONObject().put("type", "object"))
                 )
             }
             payload.put("tools", anthropicTools)
         }
-        val result = post(url, payload.toString(), null, config.optString("key"))
+        val headers = JSONObject()
+            .put("x-api-key", key)
+            .put("anthropic-version", "2023-06-01")
+        val result = post(url, payload.toString(), headers, provider)
         if (!result.getBoolean("ok")) {
             return result
         }
@@ -149,21 +194,115 @@ object AiClient {
         return JSONObject().put("ok", true).put("content", text.toString()).put("toolCalls", toolCalls)
     }
 
-    private fun post(url: String, bodyText: String, bearerKey: String?, apiKey: String?): JSONObject {
+    private fun requestGemini(provider: JSONObject, model: String, key: String, messages: JSONArray, tools: JSONArray, maxTokens: Int): JSONObject {
+        val endpoint = ModelStore.endpointFor(provider)
+        val url = endpoint + (if (endpoint.contains("?")) "&" else "?") + "key=" + key
+        val contents = JSONArray()
+        val system = StringBuilder()
+        for (index in 0 until messages.length()) {
+            val message = messages.getJSONObject(index)
+            val role = message.optString("role")
+            if (role == "system") {
+                if (system.isNotEmpty()) {
+                    system.append("\n")
+                }
+                system.append(message.optString("content"))
+                continue
+            }
+            if (role == "tool") {
+                contents.put(
+                    JSONObject()
+                        .put("role", "user")
+                        .put(
+                            "parts",
+                            JSONArray().put(
+                                JSONObject().put(
+                                    "functionResponse",
+                                    JSONObject()
+                                        .put("name", message.optString("tool_call_id"))
+                                        .put("response", JSONObject().put("content", message.optString("content")))
+                                )
+                            )
+                        )
+                )
+                continue
+            }
+            contents.put(
+                JSONObject()
+                    .put("role", if (role == "assistant") "model" else "user")
+                    .put("parts", JSONArray().put(JSONObject().put("text", message.optString("content"))))
+            )
+        }
+        val payload = JSONObject().put("contents", contents)
+        if (system.isNotEmpty()) {
+            payload.put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system.toString()))))
+        }
+        val generation = JSONObject().put("maxOutputTokens", effectiveMaxTokens(provider, maxTokens))
+        val params = parameters(provider)
+        if (params.has("temperature")) {
+            generation.put("temperature", params.optDouble("temperature", 1.0))
+        }
+        if (params.has("topP")) {
+            generation.put("topP", params.optDouble("topP", 1.0))
+        }
+        payload.put("generationConfig", generation)
+        if (tools.length() > 0 && provider.optBoolean("enableToolCall", true)) {
+            val declarations = JSONArray()
+            for (index in 0 until tools.length()) {
+                val function = tools.getJSONObject(index).optJSONObject("function") ?: continue
+                declarations.put(
+                    JSONObject()
+                        .put("name", function.optString("name"))
+                        .put("description", function.optString("description"))
+                        .put("parameters", function.optJSONObject("parameters") ?: JSONObject().put("type", "object"))
+                )
+            }
+            payload.put("tools", JSONArray().put(JSONObject().put("functionDeclarations", declarations)))
+        }
+        val result = post(url, payload.toString(), JSONObject(), provider)
+        if (!result.getBoolean("ok")) {
+            return result
+        }
+        val body = result.optJSONObject("body") ?: return failure("invalid response")
+        val parts = body.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+            ?: return failure("missing candidates")
+        val text = StringBuilder()
+        val toolCalls = JSONArray()
+        for (index in 0 until parts.length()) {
+            val part = parts.getJSONObject(index)
+            if (part.has("text")) {
+                text.append(part.optString("text"))
+            }
+            val call = part.optJSONObject("functionCall")
+            if (call != null) {
+                toolCalls.put(
+                    JSONObject()
+                        .put("id", "call_" + index)
+                        .put("name", call.optString("name"))
+                        .put("arguments", (call.optJSONObject("args") ?: JSONObject()).toString())
+                )
+            }
+        }
+        return JSONObject().put("ok", true).put("content", text.toString()).put("toolCalls", toolCalls)
+    }
+
+    private fun post(url: String, bodyText: String, headers: JSONObject, provider: JSONObject): JSONObject {
         val connection = runCatching { URL(url).openConnection() as HttpURLConnection }
-            .getOrElse { return failure(it.message ?: "bad url") }
+            .getOrElse { return failure("bad url: " + (it.message ?: url)) }
         return runCatching {
             connection.requestMethod = "POST"
             connection.connectTimeout = 30000
             connection.readTimeout = 180000
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json")
-            if (!bearerKey.isNullOrBlank()) {
-                connection.setRequestProperty("Authorization", "Bearer " + bearerKey)
+            connection.setRequestProperty("Accept", "application/json")
+            connection.setRequestProperty("User-Agent", "vscode-android/1.0")
+            for (name in headers.keys()) {
+                connection.setRequestProperty(name, headers.optString(name))
             }
-            if (!apiKey.isNullOrBlank()) {
-                connection.setRequestProperty("x-api-key", apiKey)
-                connection.setRequestProperty("anthropic-version", "2023-06-01")
+            val custom = provider.optJSONObject("customHeaders") ?: JSONObject()
+            for (name in custom.keys()) {
+                connection.setRequestProperty(name, custom.optString(name))
             }
             connection.outputStream.use { it.write(bodyText.toByteArray()) }
             val code = connection.responseCode

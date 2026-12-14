@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang='zh'>
+<head>
+<meta charset='utf-8' />
+<meta http-equiv='Content-Security-Policy' content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
+</head>
+<body>
+<style>
+body { font-family: var(--vscode-font-family); color: var(--vscode-foreground); background: var(--vscode-editor-background); margin: 0; padding: 14px; }
+h2 { font-size: 15px; margin: 0 0 10px; }
+.card { border: 1px solid var(--vscode-panel-border, #333); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+.card.active { border-color: var(--vscode-focusBorder, #007fd4); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.name { font-weight: 600; }
+.muted { opacity: 0.65; font-size: 12px; }
+input, select, textarea { background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, #444); border-radius: 6px; padding: 6px 8px; font-family: inherit; }
+textarea { width: 100%; box-sizing: border-box; }
+label { display: block; font-size: 12px; margin: 8px 0 3px; opacity: 0.8; }
+button { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border: none; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+button.secondary { background: var(--vscode-button-secondaryBackground, #3a3d41); color: var(--vscode-button-secondaryForeground, #fff); }
+#form { border-top: 1px solid var(--vscode-panel-border, #333); padding-top: 10px; margin-top: 6px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+</style>
+<h2>模型管理</h2>
+<div id='list'></div>
+<div class='row'>
+<button id='new' class='secondary'>新建模型</button>
+<button id='exportBtn' class='secondary'>导出 JSON</button>
+</div>
+<div id='form'>
+<div class='grid'>
+<div><label>名称</label><input id='f_name' /></div>
+<div><label>供应商类型</label><select id='f_type'></select></div>
+</div>
+<label>接口地址（留空用默认，末尾 # 关闭自动补全）</label>
+<input id='f_endpoint' style='width:100%' />
+<label>模型名称（多个用逗号分隔）</label>
+<input id='f_model' style='width:100%' />
+<label>API Key（每行一个，可写 名称=key）</label>
+<textarea id='f_keys' rows='4'></textarea>
+<div class='grid'>
+<div><label>轮询方式</label><select id='f_rotation'><option value='ROUND_ROBIN'>轮询</option><option value='RANDOM'>随机</option></select></div>
+<div><label>最大 tokens</label><input id='f_maxTokens' type='number' /></div>
+</div>
+<div class='grid'>
+<div><label>temperature</label><input id='f_temperature' type='number' step='0.1' /></div>
+<div><label>top_p</label><input id='f_topP' type='number' step='0.1' /></div>
+</div>
+<label>自定义请求头（JSON）</label>
+<textarea id='f_headers' rows='2'></textarea>
+<label><input id='f_tool' type='checkbox' /> 启用工具调用</label>
+<div class='row' style='margin-top:10px'>
+<button id='save'>保存</button>
+<button id='cancel' class='secondary'>清空表单</button>
+<span id='status' class='muted'></span>
+</div>
+<label>导入 / 导出 JSON</label>
+<textarea id='f_json' rows='5' placeholder='粘贴模型 JSON 后点导入'></textarea>
+<button id='importBtn' class='secondary'>导入</button>
+</div>
+<script>
+const vscode = acquireVsCodeApi();
+const TYPES = [['OPENAI','OpenAI'],['OPENAI_GENERIC','OpenAI 兼容'],['DEEPSEEK','DeepSeek'],['MOONSHOT','Kimi'],['ZHIPU','智谱 GLM'],['ALIYUN','阿里云通义'],['SILICONFLOW','硅基流动'],['OPENROUTER','OpenRouter'],['MISTRAL','Mistral'],['XAI','xAI Grok'],['NVIDIA','NVIDIA NIM'],['MINIMAX','MiniMax'],['DOUBAO','豆包'],['ANTHROPIC','Anthropic'],['ANTHROPIC_GENERIC','Anthropic 兼容'],['GOOGLE','Google Gemini'],['GEMINI_GENERIC','Gemini 兼容'],['OLLAMA','Ollama 本地'],['LMSTUDIO','LM Studio 本地'],['OTHER','其他']];
+const list = document.getElementById('list');
+const status = document.getElementById('status');
+const typeSelect = document.getElementById('f_type');
+let currentId = '';
+let state = { providers: [], activeId: '' };
+for (const pair of TYPES) {
+  const option = document.createElement('option');
+  option.value = pair[0];
+  option.textContent = pair[1];
+  typeSelect.appendChild(option);
+}
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) { node.className = cls; }
+  if (text !== undefined) { node.textContent = text; }
+  return node;
+}
+function render(data) {
+  state = data || state;
+  list.innerHTML = '';
+  const providers = state.providers || [];
+  if (providers.length === 0) {
+    list.appendChild(el('div', 'muted', '还没有模型配置，点新建模型。'));
+  }
+  for (const provider of providers) {
+    const card = el('div', 'card' + (provider.id === state.activeId ? ' active' : ''));
+    const head = el('div', 'row');
+    head.appendChild(el('span', 'name', provider.name || provider.type || '模型'));
+    head.appendChild(el('span', 'muted', (provider.type || '') + ' / ' + (provider.modelName || '') + ' / ' + ((provider.keyPool || []).length) + ' key'));
+    if (provider.id === state.activeId) { head.appendChild(el('span', 'muted', '当前')); }
+    card.appendChild(head);
+    card.appendChild(el('div', 'muted', provider.apiEndpoint || ''));
+    const actions = el('div', 'row');
+    actions.style.marginTop = '6px';
+    const use = el('button', 'secondary', '设为当前');
+    use.onclick = function () { vscode.postMessage({ type: 'activate', id: provider.id }); };
+    actions.appendChild(use);
+    const test = el('button', 'secondary', '测试');
+    test.onclick = function () { status.textContent = '测试中...'; vscode.postMessage({ type: 'test', id: provider.id }); };
+    actions.appendChild(test);
+    const edit = el('button', 'secondary', '编辑');
+    edit.onclick = function () { fill(provider); };
+    actions.appendChild(edit);
+    const del = el('button', 'secondary', '删除');
+    del.onclick = function () { vscode.postMessage({ type: 'delete', id: provider.id }); };
+    actions.appendChild(del);
+    card.appendChild(actions);
+    list.appendChild(card);
+  }
+}
+function fill(provider) {
+  currentId = provider.id || '';
+  document.getElementById('f_name').value = provider.name || '';
+  document.getElementById('f_type').value = provider.type || 'OPENAI_GENERIC';
+  document.getElementById('f_endpoint').value = provider.apiEndpoint || '';
+  document.getElementById('f_model').value = provider.modelName || '';
+  const pool = provider.keyPool || [];
+  document.getElementById('f_keys').value = pool.map(function (entry) { return (entry.name ? entry.name + '=' : '') + (entry.key || ''); }).join(String.fromCharCode(10));
+  const params = provider.parameters || {};
+  document.getElementById('f_maxTokens').value = params.maxTokens || 4096;
+  document.getElementById('f_temperature').value = params.temperature !== undefined ? params.temperature : 1;
+  document.getElementById('f_topP').value = params.topP !== undefined ? params.topP : 1;
+  document.getElementById('f_headers').value = JSON.stringify(provider.customHeaders || {});
+  document.getElementById('f_rotation').value = provider.keyRotationMode || 'ROUND_ROBIN';
+  document.getElementById('f_tool').checked = provider.enableToolCall !== false;
+}
+function parseKeys(text, existing) {
+  const pool = [];
+  const seen = {};
+  for (const entry of existing || []) { seen[entry.key] = entry; }
+  const lines = text.split(String.fromCharCode(10));
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) { continue; }
+    let name = '';
+    let key = trimmed;
+    const eq = trimmed.indexOf('=');
+    if (eq > 0) { name = trimmed.slice(0, eq).trim(); key = trimmed.slice(eq + 1).trim(); }
+    const old = seen[key];
+    if (old) {
+      pool.push(Object.assign({}, old, { name: name || old.name || '' }));
+    } else {
+      pool.push({ id: 'k_' + Math.random().toString(36).slice(2, 10), key: key, name: name, isEnabled: true, availabilityStatus: 'UNTESTED', usageCount: 0, lastUsed: 0, errorCount: 0 });
+    }
+  }
+  return pool;
+}
+function collect(existing) {
+  let headers = {};
+  try {
+    const parsed = JSON.parse(document.getElementById('f_headers').value || '{}');
+    if (parsed && typeof parsed === 'object') { headers = parsed; }
+  } catch (error) {}
+  return {
+    id: currentId,
+    name: document.getElementById('f_name').value.trim(),
+    type: document.getElementById('f_type').value,
+    apiEndpoint: document.getElementById('f_endpoint').value.trim(),
+    modelName: document.getElementById('f_model').value.trim(),
+    keyPool: parseKeys(document.getElementById('f_keys').value, existing),
+    keyRotationMode: document.getElementById('f_rotation').value,
+    customHeaders: headers,
+    parameters: {
+      maxTokens: Number(document.getElementById('f_maxTokens').value) || 4096,
+      temperature: Number(document.getElementById('f_temperature').value),
+      topP: Number(document.getElementById('f_topP').value),
+      topK: 0,
+      presencePenalty: 0,
+      frequencyPenalty: 0,
+      repetitionPenalty: 1
+    },
+    enableToolCall: document.getElementById('f_tool').checked
+  };
+}
+document.getElementById('new').onclick = function () { currentId = ''; fill({}); };
+document.getElementById('save').onclick = function () { vscode.postMessage({ type: 'save', provider: collect(state.providers || []) }); };
+document.getElementById('cancel').onclick = function () { currentId = ''; fill({}); };
+document.getElementById('exportBtn').onclick = function () { document.getElementById('f_json').value = JSON.stringify(state, null, 2); };
+document.getElementById('importBtn').onclick = function () { vscode.postMessage({ type: 'import', text: document.getElementById('f_json').value }); };
+window.addEventListener('message', function (event) {
+  const message = event.data;
+  if (message.type === 'providers') { render(message.data); }
+  else if (message.type === 'tested') { status.textContent = message.ok ? '连接成功' : ('失败: ' + (message.error || '')); }
+  else if (message.type === 'notice') { status.textContent = message.text || ''; }
+});
+vscode.postMessage({ type: 'ready' });
+</script>
+</body>
+</html>

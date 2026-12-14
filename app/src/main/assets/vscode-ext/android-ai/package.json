@@ -22,6 +22,11 @@
         "icon": "$(sparkle)"
       },
       {
+        "command": "androidAi.models",
+        "title": "%command.models%",
+        "icon": "$(server-process)"
+      },
+      {
         "command": "androidAi.settings",
         "title": "%command.settings%",
         "icon": "$(gear)"
@@ -39,6 +44,9 @@
       "commandPalette": [
         {
           "command": "androidAi.open"
+        },
+        {
+          "command": "androidAi.models"
         },
         {
           "command": "androidAi.settings"

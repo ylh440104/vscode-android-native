@@ -448,6 +448,57 @@ function createInlineProvider() {
   };
 }
 
+let modelsPanel = null;
+
+async function openModelsPanel(extensionUri) {
+  if (modelsPanel) {
+    modelsPanel.reveal();
+    return;
+  }
+  const base = String(extensionUri).replace(/\/$/, "");
+  let html = "";
+  try {
+    const response = await fetch(base + "/panel.html", { cache: "no-store" });
+    html = await response.text();
+  } catch (error) {
+    vscode.window.showErrorMessage("无法加载模型面板: " + error);
+    return;
+  }
+  modelsPanel = vscode.window.createWebviewPanel("androidAiModels", "模型管理", vscode.ViewColumn.Active, {
+    enableScripts: true,
+    retainContextWhenHidden: true
+  });
+  modelsPanel.webview.html = html;
+  modelsPanel.webview.onDidReceiveMessage(async function (message) {
+    if (message.type === "ready") {
+      const data = await nativeJson("/native/ai/providers");
+      modelsPanel.webview.postMessage({ type: "providers", data: data });
+    } else if (message.type === "save") {
+      const data = await nativeJson("/native/ai/providers", { action: "save", provider: message.provider });
+      modelsPanel.webview.postMessage({ type: "providers", data: data });
+      modelsPanel.webview.postMessage({ type: "notice", text: "已保存" });
+    } else if (message.type === "delete") {
+      const data = await nativeJson("/native/ai/providers", { action: "delete", id: message.id });
+      modelsPanel.webview.postMessage({ type: "providers", data: data });
+    } else if (message.type === "activate") {
+      const data = await nativeJson("/native/ai/providers", { action: "activate", id: message.id });
+      modelsPanel.webview.postMessage({ type: "providers", data: data });
+    } else if (message.type === "test") {
+      const result = await nativeJson("/native/ai/test", { id: message.id });
+      modelsPanel.webview.postMessage({ type: "tested", ok: Boolean(result && result.ok), error: result && result.error });
+      const data = await nativeJson("/native/ai/providers");
+      modelsPanel.webview.postMessage({ type: "providers", data: data });
+    } else if (message.type === "import") {
+      const data = await nativeJson("/native/ai/providers", { action: "import", text: message.text });
+      modelsPanel.webview.postMessage({ type: "providers", data: data });
+      modelsPanel.webview.postMessage({ type: "notice", text: "导入完成" });
+    }
+  });
+  modelsPanel.onDidDispose(function () {
+    modelsPanel = null;
+  });
+}
+
 function activate(context) {
   inlineEnabled = Boolean(context.globalState.get('androidAi.inlineEnabled', false));
 
@@ -472,12 +523,16 @@ function activate(context) {
       } else if (message.type === 'insert') {
         await insertText(message.text || '');
       } else if (message.type === 'settings') {
-        await openSettings();
+        await openModelsPanel(context.extensionUri);
       }
     });
     panel.onDidDispose(function () {
       panel = null;
     });
+  }));
+
+  context.subscriptions.push(vscode.commands.registerCommand('androidAi.models', function () {
+    return openModelsPanel(context.extensionUri);
   }));
 
   context.subscriptions.push(vscode.commands.registerCommand('androidAi.settings', openSettings));

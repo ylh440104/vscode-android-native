@@ -2,6 +2,7 @@
   "displayName": "Android AI",
   "description": "原生 AI 助手，兼容 OpenAI 接口",
   "command.open": "AI: 打开助手",
+  "command.models": "AI: 模型管理",
   "command.settings": "AI: 设置模型",
   "command.inlineToggle": "AI: 开关行内补全",
   "command.explainSelection": "AI: 解释选中代码"

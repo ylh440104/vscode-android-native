@@ -102,6 +102,8 @@ class NativeHttpServer(
                     path == "/native/store/remove" -> storeRemove(params)
                     path == "/native/store/upload" -> storeUpload(params, body)
                     path == "/native/ai/config" -> aiConfig(body)
+                    path == "/native/ai/providers" -> aiProviders(body)
+                    path == "/native/ai/test" -> aiTest(body)
                     path == "/native/ai/chat" -> aiChat(body)
                     path == "/native/gallery" -> galleryQuery(body)
                     path.startsWith("/native/gallery/") -> galleryResource(path, body)
@@ -286,12 +288,101 @@ class NativeHttpServer(
         return Payload(response.statusCode, response.mimeType ?: "application/json", body)
     }
 
+    private fun aiActiveView(): JSONObject {
+        val provider = ModelStore.active(root) ?: return JSONObject()
+        val pool = provider.optJSONArray("keyPool") ?: JSONArray()
+        val firstKey = if (pool.length() > 0) pool.optJSONObject(0)?.optString("key") ?: "" else ""
+        val family = ModelStore.family(provider)
+        return JSONObject()
+            .put("id", provider.optString("id"))
+            .put("name", provider.optString("name"))
+            .put("provider", if (family == "anthropic") "anthropic" else if (family == "gemini") "gemini" else "openai")
+            .put("baseUrl", provider.optString("apiEndpoint"))
+            .put("model", ModelStore.firstModel(provider))
+            .put("key", firstKey)
+            .put("type", provider.optString("type"))
+    }
+
     private fun aiConfig(body: ByteArray): Payload {
         val text = body.toString(Charsets.UTF_8)
         if (text.isNotBlank()) {
-            runCatching { AiClient.saveConfig(root, JSONObject(text)) }
+            val request = runCatching { JSONObject(text) }.getOrNull()
+            if (request != null) {
+                val store = ModelStore.load(root)
+                var provider = ModelStore.active(root)
+                if (provider == null) {
+                    provider = ModelStore.upsert(root, JSONObject().put("name", "默认模型").put("type", "OPENAI_GENERIC"))
+                }
+                val updated = JSONObject(provider.toString())
+                if (request.has("provider")) {
+                    val family = request.optString("provider").lowercase()
+                    updated.put(
+                        "type",
+                        when (family) {
+                            "anthropic" -> "ANTHROPIC_GENERIC"
+                            "gemini" -> "GEMINI_GENERIC"
+                            else -> "OPENAI_GENERIC"
+                        }
+                    )
+                }
+                if (request.has("baseUrl")) {
+                    updated.put("apiEndpoint", request.optString("baseUrl"))
+                }
+                if (request.has("model")) {
+                    updated.put("modelName", request.optString("model"))
+                }
+                if (request.has("key")) {
+                    val key = request.optString("key")
+                    val pool = updated.optJSONArray("keyPool") ?: JSONArray()
+                    if (key.isBlank()) {
+                        updated.put("keyPool", JSONArray())
+                    } else if (pool.length() == 0) {
+                        updated.put(
+                            "keyPool",
+                            JSONArray().put(
+                                JSONObject()
+                                    .put("id", java.util.UUID.randomUUID().toString())
+                                    .put("key", key)
+                                    .put("name", "默认")
+                                    .put("isEnabled", true)
+                                    .put("availabilityStatus", "UNTESTED")
+                                    .put("usageCount", 0)
+                                    .put("lastUsed", 0)
+                                    .put("errorCount", 0)
+                            )
+                        )
+                    } else {
+                        pool.optJSONObject(0)?.put("key", key)
+                        updated.put("keyPool", pool)
+                    }
+                }
+                ModelStore.upsert(root, updated)
+            }
         }
-        return Payload(200, "application/json", AiClient.loadConfig(root).toString().toByteArray())
+        return Payload(200, "application/json", aiActiveView().toString().toByteArray())
+    }
+
+    private fun aiProviders(body: ByteArray): Payload {
+        val text = body.toString(Charsets.UTF_8)
+        if (text.isNotBlank()) {
+            val request = runCatching { JSONObject(text) }.getOrNull()
+            if (request != null) {
+                when (request.optString("action")) {
+                    "save" -> request.optJSONObject("provider")?.let { ModelStore.upsert(root, it) }
+                    "delete" -> ModelStore.remove(root, request.optString("id"))
+                    "activate" -> ModelStore.activate(root, request.optString("id"))
+                    "import" -> ModelStore.importText(root, request.optString("text"))
+                }
+            }
+        }
+        return Payload(200, "application/json", ModelStore.load(root).toString().toByteArray())
+    }
+
+    private fun aiTest(body: ByteArray): Payload {
+        val request = runCatching { JSONObject(body.toString(Charsets.UTF_8)) }.getOrNull() ?: JSONObject()
+        val messages = JSONArray().put(JSONObject().put("role", "user").put("content", "ping"))
+        val result = AiClient.chat(root, messages, JSONArray(), 32, request.optString("id"))
+        return Payload(200, "application/json", result.toString().toByteArray())
     }
 
     private fun aiChat(body: ByteArray): Payload {
@@ -300,7 +391,8 @@ class NativeHttpServer(
         val messages = request.optJSONArray("messages") ?: JSONArray()
         val tools = request.optJSONArray("tools") ?: JSONArray()
         val maxTokens = request.optInt("maxTokens", 0)
-        return Payload(200, "application/json", AiClient.chat(root, messages, tools, maxTokens).toString().toByteArray())
+        val providerId = request.optString("providerId")
+        return Payload(200, "application/json", AiClient.chat(root, messages, tools, maxTokens, providerId).toString().toByteArray())
     }
 
     private fun writeFile(params: Map<String, String>, body: ByteArray): Payload {
