@@ -5,5 +5,14 @@
   "command.models": "AI: 模型管理",
   "command.settings": "AI: 设置模型",
   "command.inlineToggle": "AI: 开关行内补全",
-  "command.explainSelection": "AI: 解释选中代码"
+  "command.explainSelection": "AI: 解释选中代码",
+  "command.newModel": "AI: 新建模型",
+  "command.editModel": "AI: 编辑模型",
+  "command.testModel": "AI: 测试模型",
+  "command.deleteModel": "AI: 删除模型",
+  "command.useProvider": "AI: 设为当前模型",
+  "command.importModelFile": "AI: 导入模型文件",
+  "command.refreshModels": "AI: 刷新模型列表",
+  "command.focusChat": "AI: 打开助手",
+  "command.focusModels": "AI: 打开模型列表"
 }

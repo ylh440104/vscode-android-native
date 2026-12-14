@@ -38,6 +38,51 @@
       {
         "command": "androidAi.explainSelection",
         "title": "%command.explainSelection%"
+      },
+      {
+        "command": "androidAi.newModel",
+        "title": "%command.newModel%",
+        "icon": "$(add)"
+      },
+      {
+        "command": "androidAi.editModel",
+        "title": "%command.editModel%",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "androidAi.testModel",
+        "title": "%command.testModel%",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "androidAi.deleteModel",
+        "title": "%command.deleteModel%",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "androidAi.useProvider",
+        "title": "%command.useProvider%",
+        "icon": "$(check)"
+      },
+      {
+        "command": "androidAi.importModelFile",
+        "title": "%command.importModelFile%",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "androidAi.refreshModels",
+        "title": "%command.refreshModels%",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "androidAi.focusChat",
+        "title": "%command.focusChat%",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "androidAi.focusModels",
+        "title": "%command.focusModels%",
+        "icon": "$(server-process)"
       }
     ],
     "menus": {
@@ -56,6 +101,68 @@
         },
         {
           "command": "androidAi.explainSelection"
+        },
+        {
+          "command": "androidAi.newModel"
+        },
+        {
+          "command": "androidAi.importModelFile"
+        },
+        {
+          "command": "androidAi.refreshModels"
+        },
+        {
+          "command": "androidAi.focusModels"
+        },
+        {
+          "command": "androidAi.focusChat"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "androidAi.newModel",
+          "when": "view == androidAi.models",
+          "group": "navigation"
+        },
+        {
+          "command": "androidAi.importModelFile",
+          "when": "view == androidAi.models",
+          "group": "navigation"
+        },
+        {
+          "command": "androidAi.refreshModels",
+          "when": "view == androidAi.models",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "androidAi.editModel",
+          "when": "view == androidAi.models && viewItem == androidAiProvider",
+          "group": "1_android"
+        },
+        {
+          "command": "androidAi.testModel",
+          "when": "view == androidAi.models && viewItem == androidAiProvider",
+          "group": "1_android"
+        },
+        {
+          "command": "androidAi.deleteModel",
+          "when": "view == androidAi.models && viewItem == androidAiProvider",
+          "group": "1_android"
+        },
+        {
+          "command": "androidAi.useProvider",
+          "when": "view == androidAi.models && viewItem == androidAiProvider",
+          "group": "1_android"
+        }
+      ]
+    },
+    "views": {
+      "explorer": [
+        {
+          "id": "androidAi.models",
+          "name": "AI 模型"
         }
       ]
     }

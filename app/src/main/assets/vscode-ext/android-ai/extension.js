@@ -263,8 +263,9 @@ function chatHtml() {
 <meta charset="utf-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
 <style>
-  body { font-family: var(--vscode-font-family); color: var(--vscode-foreground); background: var(--vscode-editor-background); margin: 0; display: flex; flex-direction: column; height: 100vh; }
-  #log { flex: 1; overflow-y: auto; padding: 12px; }
+  html, body { height: 100%; }
+  body { font-family: var(--vscode-font-family); color: var(--vscode-foreground); background: var(--vscode-editor-background); margin: 0; display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+  #log { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px; }
   .msg { margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; white-space: pre-wrap; line-height: 1.5; }
   .user { background: var(--vscode-input-background); }
   .assistant { background: var(--vscode-textBlockQuote-background, #1f1f1f); border-left: 3px solid var(--vscode-textLink-foreground, #3794ff); }
@@ -538,12 +539,137 @@ async function openModelsPanel(extensionUri) {
   });
 }
 
+let modelTreeView = null;
+
+const modelTree = {
+  emitter: new vscode.EventEmitter(),
+  get onDidChangeTreeData() {
+    return this.emitter.event;
+  },
+  getChildren: async function (element) {
+    if (element) {
+      return [];
+    }
+    let data = { providers: [], activeId: "" };
+    try {
+      data = await nativeJson("/native/ai/providers");
+    } catch (error) {
+      data = { providers: [], activeId: "" };
+    }
+    const providers = (data && data.providers) || [];
+    const actions = [
+      { kind: "action", label: "新建模型", command: "androidAi.newModel", icon: "add" },
+      { kind: "action", label: "导入模型文件", command: "androidAi.importModelFile", icon: "cloud-download" },
+      { kind: "action", label: "打开 AI 助手", command: "androidAi.focusChat", icon: "comment-discussion" },
+      { kind: "action", label: "刷新", command: "androidAi.refreshModels", icon: "refresh" }
+    ];
+    const items = providers.map(function (provider) {
+      return {
+        kind: "provider",
+        id: provider.id,
+        label: provider.name || provider.type || "模型",
+        description: (provider.type || "") + " / " + (provider.modelName || "") + " / " + ((provider.keyPool || []).length) + " key",
+        active: data.activeId === provider.id,
+        endpoint: provider.apiEndpoint || ""
+      };
+    });
+    return actions.concat(items);
+  },
+  getTreeItem: function (element) {
+    if (element.kind === "action") {
+      const item = new vscode.TreeItem(element.label, vscode.TreeItemCollapsibleState.None);
+      item.command = { command: element.command, title: element.label };
+      item.iconPath = new vscode.ThemeIcon(element.icon);
+      return item;
+    }
+    const item = new vscode.TreeItem(element.label, vscode.TreeItemCollapsibleState.None);
+    item.description = element.description + (element.active ? "  当前" : "");
+    item.tooltip = element.endpoint;
+    item.id = element.id;
+    item.contextValue = "androidAiProvider";
+    item.iconPath = new vscode.ThemeIcon(element.active ? "check" : "server-process");
+    item.command = { command: "androidAi.useProvider", title: "设为当前", arguments: [element.id] };
+    return item;
+  }
+};
+
+async function refreshModelTree() {
+  modelTree.emitter.fire();
+}
+
+async function providerById(id) {
+  const data = await nativeJson("/native/ai/providers");
+  const providers = (data && data.providers) || [];
+  for (const provider of providers) {
+    if (provider.id === id) {
+      return provider;
+    }
+  }
+  return null;
+}
+
+async function editProviderFlow(existing) {
+  const typeLabels = [
+    ["OPENAI", "OpenAI"], ["OPENAI_GENERIC", "OpenAI 兼容"], ["OPENAI_RESPONSES", "OpenAI Responses"],
+    ["OPENAI_RESPONSES_GENERIC", "Responses 兼容"], ["DEEPSEEK", "DeepSeek"], ["MOONSHOT", "Kimi"],
+    ["ZHIPU", "智谱 GLM"], ["ALIYUN", "阿里云通义"], ["SILICONFLOW", "硅基流动"], ["OPENROUTER", "OpenRouter"],
+    ["MISTRAL", "Mistral"], ["XAI", "xAI Grok"], ["NVIDIA", "NVIDIA NIM"], ["MINIMAX", "MiniMax"],
+    ["DOUBAO", "豆包"], ["ANTHROPIC", "Anthropic"], ["ANTHROPIC_GENERIC", "Anthropic 兼容"],
+    ["GOOGLE", "Google Gemini"], ["GEMINI_GENERIC", "Gemini 兼容"], ["OLLAMA", "Ollama 本地"],
+    ["LMSTUDIO", "LM Studio 本地"], ["OTHER", "其他"]
+  ];
+  const options = typeLabels.map(function (pair) { return { label: pair[1], type: pair[0] }; });
+  const current = existing && existing.type;
+  const pickedType = await vscode.window.showQuickPick(options, { placeHolder: "供应商类型" });
+  if (!pickedType) {
+    return;
+  }
+  const name = await vscode.window.showInputBox({ prompt: "名称", value: (existing && existing.name) || pickedType.label });
+  if (name === undefined) {
+    return;
+  }
+  const endpoint = await vscode.window.showInputBox({ prompt: "接口地址（留空用默认）", value: (existing && existing.apiEndpoint) || "" });
+  if (endpoint === undefined) {
+    return;
+  }
+  const model = await vscode.window.showInputBox({ prompt: "模型名称（多个用逗号分隔）", value: (existing && existing.modelName) || "" });
+  if (model === undefined) {
+    return;
+  }
+  const currentKeys = existing ? (existing.keyPool || []).map(function (entry) { return (entry.name ? entry.name + "=" : "") + entry.key; }).join(",") : "";
+  const keys = await vscode.window.showInputBox({ prompt: "API Key，多个用逗号分隔，可写 名称=key", value: currentKeys });
+  if (keys === undefined) {
+    return;
+  }
+  const pool = keys.split(",").map(function (part) { return part.trim(); }).filter(function (part) { return part.length > 0; }).map(function (part) {
+    const eq = part.indexOf("=");
+    const label = eq > 0 ? part.slice(0, eq).trim() : "";
+    const key = eq > 0 ? part.slice(eq + 1).trim() : part;
+    return { id: "k_" + Math.random().toString(36).slice(2, 10), key: key, name: label, isEnabled: true, availabilityStatus: "UNTESTED", usageCount: 0, lastUsed: 0, errorCount: 0 };
+  });
+  const provider = {
+    id: (existing && existing.id) || "",
+    name: name,
+    type: pickedType.type,
+    apiEndpoint: endpoint,
+    modelName: model,
+    keyPool: pool,
+    keyRotationMode: (existing && existing.keyRotationMode) || "ROUND_ROBIN",
+    customHeaders: (existing && existing.customHeaders) || {},
+    parameters: (existing && existing.parameters) || { maxTokens: 4096, temperature: 1, topP: 1, topK: 0, presencePenalty: 0, frequencyPenalty: 0, repetitionPenalty: 1 },
+    enableToolCall: existing ? existing.enableToolCall !== false : true
+  };
+  await nativeJson("/native/ai/providers", { action: "save", provider: provider });
+  vscode.window.showInformationMessage("已保存模型 " + name);
+  await refreshModelTree();
+}
+
 function activate(context) {
   inlineEnabled = Boolean(context.globalState.get('androidAi.inlineEnabled', false));
-  aiStatusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 95);
+  aiStatusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 120);
   aiStatusBar.text = '$(server-process) AI 模型';
   aiStatusBar.tooltip = '打开 AI 模型管理';
-  aiStatusBar.command = 'androidAi.models';
+  aiStatusBar.command = 'androidAi.focusModels';
   aiStatusBar.show();
   context.subscriptions.push(aiStatusBar);
 
@@ -579,7 +705,7 @@ function activate(context) {
   }));
 
   context.subscriptions.push(vscode.commands.registerCommand('androidAi.models', function () {
-    return openModelsPanel(context.extensionUri);
+    return vscode.commands.executeCommand('androidAi.models.focus');
   }));
 
   context.subscriptions.push(vscode.commands.registerCommand('androidAi.settings', openSettings));
@@ -602,6 +728,62 @@ function activate(context) {
     if (panel) {
       await agentRun(panel, '解释这段代码，并指出潜在问题：\n' + code, false);
     }
+  }));
+
+  modelTreeView = vscode.window.createTreeView("androidAi.models", {
+    treeDataProvider: modelTree,
+    showCollapseAll: false
+  });
+  context.subscriptions.push(modelTreeView);
+  context.subscriptions.push(vscode.commands.registerCommand("androidAi.refreshModels", refreshModelTree));
+  context.subscriptions.push(vscode.commands.registerCommand("androidAi.newModel", function () {
+    return editProviderFlow(null);
+  }));
+  context.subscriptions.push(vscode.commands.registerCommand("androidAi.editModel", async function (element) {
+    const id = element && element.id ? element.id : "";
+    const provider = id ? await providerById(id) : null;
+    return editProviderFlow(provider);
+  }));
+  context.subscriptions.push(vscode.commands.registerCommand("androidAi.testModel", async function (element) {
+    const id = element && element.id ? element.id : "";
+    const result = await nativeJson("/native/ai/test", { id: id });
+    if (result && result.ok) {
+      vscode.window.showInformationMessage("连接成功: " + String(result.content || "").slice(0, 80));
+    } else {
+      vscode.window.showErrorMessage("连接失败: " + ((result && (result.error || result.status)) || "unknown"));
+    }
+    await refreshModelTree();
+  }));
+  context.subscriptions.push(vscode.commands.registerCommand("androidAi.deleteModel", async function (element) {
+    const id = element && element.id ? element.id : "";
+    if (!id) {
+      return;
+    }
+    const answer = await vscode.window.showWarningMessage("删除模型 " + (element.label || "") + "?", { modal: true }, "删除");
+    if (answer !== "删除") {
+      return;
+    }
+    await nativeJson("/native/ai/providers", { action: "delete", id: id });
+    await refreshModelTree();
+  }));
+  context.subscriptions.push(vscode.commands.registerCommand("androidAi.useProvider", async function (element) {
+    const id = typeof element === "string" ? element : (element && element.id ? element.id : "");
+    if (!id) {
+      return;
+    }
+    await nativeJson("/native/ai/providers", { action: "activate", id: id });
+    vscode.window.showInformationMessage("已切换到该模型");
+    await refreshModelTree();
+  }));
+  context.subscriptions.push(vscode.commands.registerCommand("androidAi.importModelFile", async function () {
+    await importFromFile(null);
+    await refreshModelTree();
+  }));
+  context.subscriptions.push(vscode.commands.registerCommand("androidAi.focusChat", function () {
+    return vscode.commands.executeCommand("androidAi.open");
+  }));
+  context.subscriptions.push(vscode.commands.registerCommand("androidAi.focusModels", function () {
+    return vscode.commands.executeCommand("androidAi.models.focus");
   }));
 
   context.subscriptions.push(vscode.languages.registerInlineCompletionItemProvider({ pattern: '**' }, createInlineProvider()));
