@@ -175,6 +175,10 @@ class ElectronActivity : ComponentActivity() {
         webView.addJavascriptInterface(ElectronBridge(this, webView), "ElectronNative")
         setContentView(webView)
         webView.loadUrl("https://appassets.androidplatform.net/assets/vscode-official/index.html")
+        webView.postDelayed({
+            val script = "(function(){ if (window.__domProbe) { return 'already'; } window.__domProbe = setInterval(function(){ var info = []; var frames = document.querySelectorAll('iframe'); for (var i = 0; i < frames.length; i++) { var f = frames[i]; var r = f.getBoundingClientRect(); var s = f.src || ''; info.push('if:' + Math.round(r.x) + ',' + Math.round(r.y) + ',' + Math.round(r.width) + 'x' + Math.round(r.height) + ':' + s.slice(-70)); } var text = (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 260); console.log('[domprobe] ' + info.join(' | ') + ' || ' + text); }, 10000); return 'installed'; })()"
+            webView.evaluateJavascript(script) { value -> android.util.Log.i("DomProbe", "install=" + value) }
+        }, 40000)
     }
 
     private fun injectStoreExtensions(html: String, store: StoreManager): String {
