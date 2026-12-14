@@ -229,6 +229,10 @@ class NativeGit(private val root: File) {
     fun deleteBranch(name: String): JSONObject {
         val repository = open() ?: return JSONObject().put("ok", false)
         return repository.use { repo ->
+            val exists = runCatching { repo.findRef("refs/heads/" + name) != null }.getOrDefault(false)
+            if (!exists) {
+                return@use JSONObject().put("ok", false).put("error", "unknown branch")
+            }
             runCatching {
                 Git(repo).branchDelete().setBranchNames(name).call()
                 JSONObject().put("ok", true)
@@ -245,7 +249,12 @@ class NativeGit(private val root: File) {
                 val result = Git(repo).merge().include(commit).setMessage(message).call()
                 val status = result.mergeStatus
                 JSONObject()
-                    .put("ok", status == org.eclipse.jgit.api.MergeResult.MergeStatus.MERGED || status == org.eclipse.jgit.api.MergeResult.MergeStatus.ALREADY_UP_TO_DATE)
+                    .put(
+                        "ok",
+                        status == org.eclipse.jgit.api.MergeResult.MergeStatus.MERGED ||
+                            status == org.eclipse.jgit.api.MergeResult.MergeStatus.ALREADY_UP_TO_DATE ||
+                            status == org.eclipse.jgit.api.MergeResult.MergeStatus.FAST_FORWARD
+                    )
                     .put("status", status.name)
                     .put("conflicts", status == org.eclipse.jgit.api.MergeResult.MergeStatus.CONFLICTING)
             }.getOrElse { JSONObject().put("ok", false).put("error", it.message ?: "merge failed") }
